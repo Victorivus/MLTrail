@@ -18,8 +18,18 @@ from mltrail.db.session import alembic_config
 UNREACHABLE_DB = "postgresql://mltrail:mltrail@127.0.0.1:1/mltrail"
 
 
-def make_settings(database_url: str) -> Settings:
-    return Settings(environment=Environment.TEST, database_url=database_url)
+TEST_SECRET = "test-secret-" + "x" * 32
+
+
+def make_settings(database_url: str, **overrides: object) -> Settings:
+    values: dict[str, object] = {
+        "environment": Environment.TEST,
+        "database_url": database_url,
+        "session_secret": TEST_SECRET,
+        # The test client speaks plain http, which never carries Secure cookies.
+        "cookie_secure": False,
+    }
+    return Settings(**(values | overrides))  # type: ignore[arg-type]
 
 
 @pytest.fixture(scope="session")

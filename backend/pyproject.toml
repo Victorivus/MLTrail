@@ -7,11 +7,16 @@ dependencies = [
     "alembic>=1.20.0",
     "fastapi>=0.142.3",
     "psycopg[binary]>=3.3.6",
+    "pwdlib[argon2,bcrypt]>=0.3.1",
     "pydantic-settings>=2.15.0",
+    "pydantic[email]>=2.13.5",
     "sqlalchemy>=2.1.4",
     "structlog>=26.1.0",
     "uvicorn[standard]>=0.54.0",
 ]
+
+[project.scripts]
+mltrail = "mltrail.cli:main"
 
 [build-system]
 requires = ["hatchling"]

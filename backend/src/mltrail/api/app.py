@@ -1,9 +1,10 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
-from mltrail.api import health
+from mltrail.api import admin, auth, health, invites
+from mltrail.api.deps import check_origin
 from mltrail.api.middleware import request_context
 from mltrail.api.problems import install_problem_handlers
 from mltrail.core.logging import configure_logging
@@ -30,6 +31,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         openapi_url="/api/openapi.json",
         docs_url="/api/docs" if interactive_docs else None,
         redoc_url=None,
+        dependencies=[Depends(check_origin)],
     )
     app.state.settings = settings
     app.state.engine = engine
@@ -37,5 +39,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     install_problem_handlers(app)
     app.middleware("http")(request_context)
-    app.include_router(health.router, prefix="/api")
+    for module in (health, auth, invites, admin):
+        app.include_router(module.router, prefix="/api")
     return app

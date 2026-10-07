@@ -27,6 +27,8 @@ services:
       MLTRAIL_ENVIRONMENT: ${MLTRAIL_ENVIRONMENT:-prod}
       MLTRAIL_DATABASE_URL: postgresql://mltrail:${POSTGRES_PASSWORD}@db:5432/mltrail
       MLTRAIL_LOG_JSON: ${MLTRAIL_LOG_JSON:-true}
+      MLTRAIL_SESSION_SECRET: ${MLTRAIL_SESSION_SECRET:?set MLTRAIL_SESSION_SECRET (32+ random bytes)}
+      MLTRAIL_COOKIE_SECURE: ${MLTRAIL_COOKIE_SECURE:-true}
     depends_on:
       db:
         condition: service_healthy

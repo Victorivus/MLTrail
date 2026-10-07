@@ -1,7 +1,7 @@
 from enum import StrEnum
 from typing import Literal
 
-from pydantic import PostgresDsn
+from pydantic import Field, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -24,3 +24,12 @@ class Settings(BaseSettings):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
     # JSON logs for collection in prod; readable console logs elsewhere.
     log_json: bool = False
+    # Keys session-id hashes and CSRF tokens; rotating it logs everyone out.
+    session_secret: SecretStr = Field(min_length=32)
+    # Secure cookies need HTTPS. Only plain-http local development turns this off.
+    cookie_secure: bool = True
+
+    @property
+    def session_cookie(self) -> str:
+        # The __Host- prefix makes browsers enforce Secure, Path=/ and no Domain.
+        return "__Host-session" if self.cookie_secure else "mltrail_session"

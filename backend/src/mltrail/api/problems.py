@@ -9,10 +9,18 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from mltrail.domain.exceptions import DomainError
+
 log = structlog.get_logger(__name__)
 
 
-def problem(status: int, detail: str | None = None, **extra: Any) -> JSONResponse:
+def problem(
+    status: int,
+    detail: str | None = None,
+    *,
+    headers: dict[str, str] | None = None,
+    **extra: Any,
+) -> JSONResponse:
     body: dict[str, Any] = {
         "type": "about:blank",
         "title": HTTPStatus(status).phrase,
@@ -24,7 +32,9 @@ def problem(status: int, detail: str | None = None, **extra: Any) -> JSONRespons
     if request_id is not None:
         body["request_id"] = request_id
     body.update(extra)
-    return JSONResponse(body, status_code=status, media_type="application/problem+json")
+    return JSONResponse(
+        body, status_code=status, headers=headers, media_type="application/problem+json"
+    )
 
 
 async def _http_error(_: Request, exc: HTTPException) -> JSONResponse:
@@ -40,6 +50,10 @@ async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResp
     return problem(422, "The request is invalid.", errors=errors)
 
 
+async def _domain_error(_: Request, exc: DomainError) -> JSONResponse:
+    return problem(exc.status, str(exc))
+
+
 async def _unhandled_error(_: Request, exc: Exception) -> JSONResponse:
     # Details stay in the log; the client only gets the request id to report.
     log.exception("unhandled_error", exc_info=exc)
@@ -49,4 +63,5 @@ async def _unhandled_error(_: Request, exc: Exception) -> JSONResponse:
 def install_problem_handlers(app: FastAPI) -> None:
     app.exception_handler(HTTPException)(_http_error)
     app.exception_handler(RequestValidationError)(_validation_error)
+    app.exception_handler(DomainError)(_domain_error)
     app.exception_handler(Exception)(_unhandled_error)
