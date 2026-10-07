@@ -21,7 +21,7 @@ import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 import { MIN_SEARCH_LENGTH, useClaimResult, useResultSearch, useUnclaimResult } from "../api";
-import { runnerName, useEventLabel } from "../labels";
+import { raceFacts, runnerName, useEventLabel } from "../labels";
 import { ResultOutcome } from "./result-outcome";
 
 export interface ResultSearchProps {
@@ -41,6 +41,7 @@ function HitRow({ hit, claimed }: { hit: SearchHit; claimed: boolean }) {
   const unclaim = useUnclaimResult();
   const runner = runnerName(hit);
   const event = eventLabel(hit.event);
+  const facts = raceFacts(hit, { withDate: true });
 
   const onError = () =>
     toast({
@@ -84,6 +85,9 @@ function HitRow({ hit, claimed }: { hit: SearchHit; claimed: boolean }) {
             <span aria-hidden> · </span>
             {hit.race_name}
           </p>
+          {facts.length > 0 ? (
+            <p className="num mt-0.5 truncate text-xs text-muted-foreground">{facts.join(" · ")}</p>
+          ) : null}
         </div>
       </div>
       <ResultOutcome

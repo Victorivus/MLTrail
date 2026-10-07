@@ -91,14 +91,16 @@
       "cancelTitle": "Cancel this training?",
       "cancelBody": "The work done so far is discarded. Your current model stays active.",
       "cancelConfirm": "Cancel training",
-      "cancelKeep": "Keep training"
+      "cancelKeep": "Keep training",
+      "cancellingHint": "Cancelling: the trainer stops at its next checkpoint, usually within a minute."
     },
     "announce": {
       "queued": "Training queued.",
       "running": "Training: {{message}}",
       "succeeded": "Training finished. Your new model is active.",
       "failed": "Training failed. {{error}}",
-      "cancelled": "Training cancelled."
+      "cancelled": "Training cancelled.",
+      "cancelling": "Cancelling the training."
     },
     "active": {
       "title": "Active model",

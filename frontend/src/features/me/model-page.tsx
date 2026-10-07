@@ -7,7 +7,7 @@ import type { ModelOut as Model } from "@/lib/api/schema";
 import { useDocumentTitle } from "@/lib/use-document-title";
 
 import {
-  isTrainingInFlightError,
+  inFlightModelIdOf,
   useModelProgress,
   useModels,
   useMyResults,
@@ -17,7 +17,7 @@ import { ActiveModelCard } from "./components/active-model-card";
 import { TrainCard } from "./components/train-card";
 import { TrainingProgress } from "./components/training-progress";
 import { VersionHistory } from "./components/version-history";
-import { activeModel, inFlightModel } from "./model-status";
+import { activeModel, inFlightModel, isInFlight } from "./model-status";
 
 const DEFAULT_MIN_TRAINING_RESULTS = 3;
 
@@ -28,6 +28,7 @@ function useAnnouncement(model: Model | undefined): string {
     case "queued":
       return t("model.announce.queued");
     case "running":
+      if (model.cancel_requested) return t("model.announce.cancelling");
       return t("model.announce.running", {
         message: model.progress_message ?? t("model.progress.running"),
       });
@@ -50,9 +51,13 @@ export function ModelPage() {
   const start = useStartTraining();
 
   const inFlight = inFlightModel(models.data);
+  // A 409 names the training already running: follow it straight away, even
+  // before the refetched version list shows it.
+  const joinedId = inFlightModelIdOf(start.error);
   // Same query the app-wide TrainingWatcher polls: reading it here adds no requests.
-  const progress = useModelProgress(inFlight?.id);
-  const live = inFlight ? (progress.data ?? inFlight) : undefined;
+  const progress = useModelProgress(inFlight?.id ?? joinedId);
+  const followed = progress.data ?? inFlight;
+  const live = followed && isInFlight(followed.status) ? followed : undefined;
   const newest = models.data?.[0];
   const announcement = useAnnouncement(live ?? newest);
 
@@ -63,7 +68,7 @@ export function ModelPage() {
         min,
       }
     : undefined;
-  const joinedExisting = isTrainingInFlightError(start.error);
+  const joinedExisting = joinedId !== undefined;
   const startTraining = () => start.mutate();
 
   return (

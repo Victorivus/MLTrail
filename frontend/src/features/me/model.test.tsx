@@ -86,30 +86,47 @@ describe("model: training", () => {
   });
 
   it("follows the running training when the start is refused with 409 in-flight", async () => {
-    const { user, api } = renderApp("/me/model");
+    const { user, api, state } = renderApp("/me/model");
     const start = await screen.findByRole("button", { name: "Start training" });
 
     // Another tab starts a training; this page's list is still the old one.
-    await api.POST("/api/me/models");
+    const { data } = await api.POST("/api/me/models");
     await user.click(start);
 
     expect(await screen.findByRole("heading", { name: "Training in progress" })).toBeVisible();
+    // The 409 names the running model, which is polled directly.
+    expect(state.calls).toContainEqual(
+      expect.objectContaining({ method: "GET", path: `/api/me/models/${data!.model_id}` }),
+    );
     expect(
       screen.getByText(/A training was already running \(started from another tab or device\)/),
     ).toBeInTheDocument();
   });
 
-  it("cancels a training after confirmation", async () => {
+  it("shows a running training as cancelling until the trainer stops", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
     const { user, state } = renderApp("/me/model");
     await user.click(await screen.findByRole("button", { name: "Start training" }));
-    await user.click(await screen.findByRole("button", { name: "Cancel training" }));
+    const progress = await screen.findByRole("progressbar", { name: "Training progress" });
+    await advance(2000);
+    await waitFor(() => {
+      expect(progress).not.toHaveAttribute("aria-valuenow", "0");
+    });
+
+    await user.click(screen.getByRole("button", { name: "Cancel training" }));
     const dialog = await screen.findByRole("alertdialog", { name: "Cancel this training?" });
     await user.click(within(dialog).getByRole("button", { name: "Cancel training" }));
 
-    expect(await screen.findByRole("button", { name: "Start training" })).toBeEnabled();
+    // Running: the server only flags it; the card says so until the next poll.
+    expect(await screen.findByText(/the trainer stops at its next checkpoint/)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Cancelling…" })).toBeDisabled();
+    expect(screen.getByText("Cancelling the training.")).toBeInTheDocument();
     expect(state.calls).toContainEqual(
       expect.objectContaining({ method: "DELETE", csrf: "csrf-test-token" }),
     );
+
+    await advance(2000);
+    expect(await screen.findByRole("button", { name: "Start training" })).toBeEnabled();
     expect(
       within(screen.getByRole("list", { name: "Model versions" })).getByText("Cancelled"),
     ).toBeInTheDocument();

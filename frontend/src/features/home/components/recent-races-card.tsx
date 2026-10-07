@@ -8,18 +8,29 @@ import { ListSkeleton, LoadingAnnouncement } from "@/components/states/skeletons
 import { Button } from "@/components/ui/button";
 import { useMyResults } from "@/features/me/api";
 import { useEventLabel } from "@/features/me/labels";
+import type { MyResult } from "@/lib/api/schema";
 import { formatDuration } from "@/lib/format";
 
 import { ListCard, ListRow } from "./list-card";
 
 const SHOWN = 3;
 
-/** The user's latest claimed results (the API lists them newest race first). */
+/** Newest race first; races without a start time go last. */
+function latestRaces(items: readonly MyResult[]): MyResult[] {
+  return items.toSorted((a, b) => {
+    if (a.race_start_at === b.race_start_at) return 0;
+    if (a.race_start_at === null) return 1;
+    if (b.race_start_at === null) return -1;
+    return b.race_start_at.localeCompare(a.race_start_at);
+  });
+}
+
+/** The user's latest claimed results. */
 export function RecentRacesCard() {
   const { t } = useTranslation(["home", "me"]);
   const results = useMyResults();
   const eventLabel = useEventLabel();
-  const items = results.data?.items.slice(0, SHOWN) ?? [];
+  const items = results.data ? latestRaces(results.data.items).slice(0, SHOWN) : [];
 
   return (
     <ListCard

@@ -28,6 +28,13 @@ describe("my results: search", () => {
     });
   });
 
+  it("shows each match's race date, distance and climb", async () => {
+    renderApp("/me/results?q=garcia");
+    const list = await screen.findByRole("list", { name: "Search results" });
+    const ccc = within(list).getAllByRole("listitem")[0]!;
+    expect(ccc).toHaveTextContent("Aug 30, 2024 · 101 km · +6,100 m");
+  });
+
   it("restores the search from ?q= and tolerates accents and typos", async () => {
     renderApp("/me/results?q=garsia%20victor");
     const list = await screen.findByRole("list", { name: "Search results" });
@@ -53,9 +60,10 @@ describe("my results: claiming", () => {
     expect(toggle).toHaveAttribute("aria-pressed", "false");
 
     await user.click(toggle);
-    // Optimistic: pressed and listed before the server answers.
+    // Optimistic: pressed and listed (with the course facts from the hit) before the server answers.
     expect(toggle).toHaveAttribute("aria-pressed", "true");
-    expect(within(claimed).getByText("Grand Trail des Templiers")).toBeInTheDocument();
+    const row = within(claimed).getByText("Grand Trail des Templiers").closest("li")!;
+    expect(row).toHaveTextContent("80 km · +3,500 m");
     await waitFor(() => {
       expect(state.calls).toContainEqual({
         method: "POST",

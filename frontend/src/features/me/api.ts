@@ -43,6 +43,13 @@ export function isTrainingInFlightError(error: unknown): boolean {
   );
 }
 
+/** The model a 409 training-in-flight points at (the one already queued or running). */
+export function inFlightModelIdOf(error: unknown): string | undefined {
+  if (!isApiError(error) || !isTrainingInFlightError(error)) return undefined;
+  const id = error.extra.model_id;
+  return typeof id === "string" ? id : undefined;
+}
+
 export function isStaleModelError(error: unknown): boolean {
   return isApiError(error) && error.status === 409 && error.type.endsWith(PROBLEM_STALE_MODEL);
 }
@@ -94,8 +101,9 @@ function claimFromHit(hit: SearchHit): MyResult {
     event: hit.event,
     race_id: hit.race_id,
     race_name: hit.race_name,
-    distance_km: null,
-    elevation_gain_m: null,
+    race_start_at: hit.race_start_at,
+    distance_km: hit.distance_km,
+    elevation_gain_m: hit.elevation_gain_m,
   };
 }
 
@@ -252,8 +260,9 @@ export function useStartTraining() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () => unwrap(api.POST("/api/me/models")),
-    // 202 → the new queued model; 409 in-flight → the one already running. Either
-    // way the list now has an in-flight model, which the progress card follows.
+    // 202 → the new queued model; 409 in-flight → the one already running (its id
+    // is in the problem: inFlightModelIdOf). Either way the list now has an
+    // in-flight model, which the progress card follows.
     onSettled: () => queryClient.invalidateQueries({ queryKey: meKeys.models, exact: true }),
   });
 }

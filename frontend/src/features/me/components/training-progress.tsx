@@ -13,6 +13,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ModelOut as Model } from "@/lib/api/schema";
@@ -37,6 +38,8 @@ export function TrainingProgress({
   const { t } = useTranslation("me");
   const cancel = useDeleteModel();
   const queued = model.status === "queued";
+  // The worker stops at its next checkpoint; until then the training still runs.
+  const cancelling = model.cancel_requested || cancel.isPending;
   const progress = Math.min(1, Math.max(0, model.progress ?? 0));
   const percent = Math.round(progress * 100);
   const message =
@@ -63,6 +66,11 @@ export function TrainingProgress({
             {t("model.progress.races", { count: model.training_result_count })}
           </p>
         </div>
+        {model.cancel_requested ? (
+          <Badge variant="muted" className="ml-auto self-start">
+            {t("model.progress.cancelling")}
+          </Badge>
+        ) : null}
       </CardHeader>
       <CardContent className="space-y-4">
         {joinedExisting ? (
@@ -97,14 +105,18 @@ export function TrainingProgress({
             />
           </div>
         </div>
-        <p className="text-[0.8125rem] text-muted-foreground">{t("model.progress.leaveHint")}</p>
+        <p className="text-[0.8125rem] text-muted-foreground">
+          {model.cancel_requested
+            ? t("model.progress.cancellingHint")
+            : t("model.progress.leaveHint")}
+        </p>
       </CardContent>
       <CardFooter className="justify-end bg-subtle/60">
         <AlertDialog>
           <AlertDialogTrigger asChild>
-            <Button variant="destructive-outline" size="sm" disabled={cancel.isPending}>
+            <Button variant="destructive-outline" size="sm" disabled={cancelling}>
               <XIcon aria-hidden />
-              {cancel.isPending ? t("model.progress.cancelling") : t("model.progress.cancel")}
+              {cancelling ? t("model.progress.cancelling") : t("model.progress.cancel")}
             </Button>
           </AlertDialogTrigger>
           <AlertDialogContent>

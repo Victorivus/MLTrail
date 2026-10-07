@@ -23,6 +23,8 @@ interface MockRace {
   event: EventOut;
   distance_km: number;
   elevation_gain_m: number;
+  /** Null for a race whose start time LiveTrail didn't publish (sorted last). */
+  start_at: string | null;
   /** Winner's time, to spread plausible finish times. */
   winner_seconds: number;
 }
@@ -46,6 +48,7 @@ const EVENTS = {
 const RACES: MockRace[] = [
   {
     id: 1101,
+    start_at: "2024-08-30T09:00:00Z",
     name: "CCC",
     event: EVENTS.utmb,
     distance_km: 101,
@@ -54,6 +57,7 @@ const RACES: MockRace[] = [
   },
   {
     id: 1102,
+    start_at: "2024-08-29T05:45:00Z",
     name: "OCC",
     event: EVENTS.utmb,
     distance_km: 57,
@@ -62,6 +66,7 @@ const RACES: MockRace[] = [
   },
   {
     id: 1201,
+    start_at: "2023-10-19T20:00:00Z",
     name: "Trail de Bourbon",
     event: EVENTS.reunion,
     distance_km: 111,
@@ -70,6 +75,7 @@ const RACES: MockRace[] = [
   },
   {
     id: 1301,
+    start_at: "2024-05-25T03:30:00Z",
     name: "MaXi-Race",
     event: EVENTS.maxi,
     distance_km: 90,
@@ -78,6 +84,7 @@ const RACES: MockRace[] = [
   },
   {
     id: 1401,
+    start_at: "2023-10-22T04:15:00Z",
     name: "Grand Trail des Templiers",
     event: EVENTS.templiers,
     distance_km: 80,
@@ -86,6 +93,7 @@ const RACES: MockRace[] = [
   },
   {
     id: 1501,
+    start_at: "2022-11-26T22:00:00Z",
     name: "SaintéLyon",
     event: EVENTS.sainte,
     distance_km: 78,
@@ -94,6 +102,7 @@ const RACES: MockRace[] = [
   },
   {
     id: 1601,
+    start_at: "2024-02-23T22:00:00Z",
     name: "Classic",
     event: EVENTS.tgc,
     distance_km: 126,
@@ -102,6 +111,7 @@ const RACES: MockRace[] = [
   },
   {
     id: 1701,
+    start_at: null,
     name: "CDH",
     event: EVENTS.aran,
     distance_km: 110,
@@ -109,11 +119,6 @@ const RACES: MockRace[] = [
     winner_seconds: 43_200,
   },
 ];
-
-interface MockResult extends SearchHit {
-  distance_km: number;
-  elevation_gain_m: number;
-}
 
 /** [race, surname, name, bib, position or status, finish factor vs. the winner]. */
 type Row = [number, string, string, string, number | "dnf" | "dns", number?];
@@ -141,7 +146,15 @@ const ROWS: Row[] = [
   [1101, "NAKAMURA", "Aiko", "4002", 19, 1.09],
 ];
 
-function buildResults(): MockResult[] {
+/** Newest race first, races without a start time last (the API's order). */
+function byRaceStartDesc(a: SearchHit, b: SearchHit): number {
+  if (a.race_start_at === b.race_start_at) return a.race_name.localeCompare(b.race_name);
+  if (a.race_start_at === null) return 1;
+  if (b.race_start_at === null) return -1;
+  return b.race_start_at.localeCompare(a.race_start_at);
+}
+
+function buildResults(): SearchHit[] {
   return ROWS.map(([raceId, surname, name, bib, outcome, factor], index) => {
     const race = RACES.find((item) => item.id === raceId)!;
     const finished = typeof outcome === "number";
@@ -157,6 +170,7 @@ function buildResults(): MockResult[] {
       event: race.event,
       race_id: race.id,
       race_name: race.name,
+      race_start_at: race.start_at,
       distance_km: race.distance_km,
       elevation_gain_m: race.elevation_gain_m,
     };
@@ -212,6 +226,7 @@ const daysAgo = (days: number, minutes = 0) =>
 
 function seedModels(): ModelOut[] {
   const base = {
+    cancel_requested: false,
     algorithm: "sklearn.GradientBoostingRegressor",
     hyperparams: { learning_rate: 0.05, max_depth: 3, n_estimators: 400 },
     progress: 1,
@@ -318,32 +333,42 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
   let models = seedModels();
   /** Poll count per in-flight model id. */
   const polls = new Map<string, number>();
+  /** Running models whose cancellation has been reported once (still running). */
+  const seenCancel = new Set<string>();
 
   const notFound = (detail: string) => problemReply(404, problem(404, "Not Found", { detail }));
 
   function myResults(): MyResult[] {
     return [...claims.entries()]
-      .map(([id, claim]): MyResult => {
-        const { distance_km, elevation_gain_m, ...hit } = byId.get(id)!;
-        return {
-          ...hit,
-          distance_km,
-          elevation_gain_m,
-          include_in_training: claim.include,
-          added_at: claim.addedAt,
-        };
-      })
-      .sort((a, b) => b.event.year - a.event.year || a.race_name.localeCompare(b.race_name));
+      .map(([id, claim]): MyResult => ({
+        ...byId.get(id)!,
+        include_in_training: claim.include,
+        added_at: claim.addedAt,
+      }))
+      .sort(byRaceStartDesc);
   }
 
   /** Advances an in-flight model by one step; on the last, it succeeds and becomes active. */
   function advance(model: ModelOut): ModelOut {
     if (model.status !== "queued" && model.status !== "running") return model;
+    if (model.cancel_requested && !seenCancel.has(model.id)) {
+      // One poll still reports it running (flagged), as the worker finishes its fold.
+      seenCancel.add(model.id);
+      return model;
+    }
     const step = (polls.get(model.id) ?? 0) + 1;
     polls.set(model.id, step);
     const next = TRAINING_STEPS[step];
     let updated: ModelOut;
-    if (next) {
+    if (model.cancel_requested) {
+      // The worker noticed the cancellation at its next checkpoint.
+      updated = {
+        ...model,
+        status: "cancelled",
+        progress_message: "Cancelled",
+        finished_at: new Date().toISOString(),
+      };
+    } else if (next) {
       updated = {
         ...model,
         status: next.status,
@@ -397,8 +422,7 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
       const query = words(q);
       const items = results
         .filter((result) => matches(query, words(`${result.surname ?? ""} ${result.name ?? ""}`)))
-        .slice(0, limit)
-        .map(({ distance_km: _d, elevation_gain_m: _e, ...hit }) => hit);
+        .slice(0, limit);
       return response(200).json({ items });
     }),
 
@@ -491,6 +515,7 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
         is_usable: false,
         progress: 0,
         progress_message: TRAINING_STEPS[0]!.message,
+        cancel_requested: false,
         error: null,
         algorithm: "sklearn.GradientBoostingRegressor",
         hyperparams: null,
@@ -518,7 +543,7 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
       if (!csrfOk(request)) return response.untyped(problemReply(403, badCsrf));
       const model = models.find((item) => item.id === params.model_id);
       if (!model) return response.untyped(notFound("No such model."));
-      if (model.status === "stale" || (model.status === "succeeded" && !model.is_usable)) {
+      if (model.status === "stale") {
         return response.untyped(
           problemReply(
             409,
@@ -550,7 +575,7 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
           problemReply(409, problem(409, "This is your active model. Activate another one first.")),
         );
       }
-      if (model.status === "queued" || model.status === "running") {
+      if (model.status === "queued") {
         models = models.map((item) =>
           item.id === model.id
             ? {
@@ -560,6 +585,11 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
                 finished_at: new Date().toISOString(),
               }
             : item,
+        );
+      } else if (model.status === "running") {
+        // Like the API: a running training is flagged and stops at the next poll.
+        models = models.map((item) =>
+          item.id === model.id ? { ...item, cancel_requested: true } : item,
         );
       } else {
         models = models.filter((item) => item.id !== model.id);

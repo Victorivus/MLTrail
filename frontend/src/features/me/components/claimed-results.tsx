@@ -11,12 +11,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import type { MyResult } from "@/lib/api/schema";
-import { formatDistance, formatElevation } from "@/lib/format";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 
 import { useMyResults, useSetIncludeInTraining, useUnclaimResult } from "../api";
-import { useEventLabel } from "../labels";
+import { raceFacts, useEventLabel } from "../labels";
 import { ResultOutcome } from "./result-outcome";
 
 function ClaimedRow({ result }: { result: MyResult }) {
@@ -27,12 +26,7 @@ function ClaimedRow({ result }: { result: MyResult }) {
   const switchId = useId();
   const event = eventLabel(result.event);
   const included = result.include_in_training;
-  const course = [
-    result.distance_km !== null ? formatDistance(result.distance_km, { fractionDigits: 0 }) : null,
-    result.elevation_gain_m !== null
-      ? formatElevation(result.elevation_gain_m, { signed: true })
-      : null,
-  ].filter(Boolean);
+  const course = raceFacts(result);
 
   const onError = () =>
     toast({

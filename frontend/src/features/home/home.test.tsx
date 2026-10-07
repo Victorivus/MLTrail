@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { HttpResponse, http } from "msw";
 import { describe, expect, it } from "vitest";
 
@@ -31,18 +31,62 @@ describe("home", () => {
       await screen.findByRole("heading", { name: "Typically within ±18 min per leg" }),
     ).toBeInTheDocument();
 
+    // Newest race first by start time: CCC (Aug 2024), MaXi-Race (May 2024), Bourbon (Oct 2023).
     const races = await screen.findByRole("list", { name: "Your most recent claimed results" });
-    const firstRace = within(races).getAllByRole("listitem")[0]!;
-    expect(within(firstRace).getByRole("link", { name: "CCC" })).toHaveAttribute(
-      "href",
-      "/races/1101",
-    );
+    const links = within(races).getAllByRole("link");
+    expect(links.map((link) => link.textContent)).toEqual(["CCC", "MaXi-Race", "Trail de Bourbon"]);
+    expect(links[0]).toHaveAttribute("href", "/races/1101");
 
     const saved = await screen.findByRole("list", { name: "Your most recent courses" });
     expect(within(saved).getByRole("link", { name: "Lavaredo Ultra Trail" })).toHaveAttribute(
       "href",
       `/courses/${COURSE.id}`,
     );
+  });
+
+  it("sorts recent races by start time, races without one last", async () => {
+    const view = renderApp("/");
+    courses([]);
+    const event = { id: 1, code: "e", name: "Event", year: 2025, country: null };
+    const result = (id: number, race: string, start: string | null) => ({
+      result_id: id,
+      include_in_training: true,
+      added_at: "2026-01-01T00:00:00Z",
+      surname: "GARCIA",
+      name: "Victor",
+      bib: "1",
+      status: "finished" as const,
+      finish_seconds: 3600,
+      position: 1,
+      event,
+      race_id: id,
+      race_name: race,
+      race_start_at: start,
+      distance_km: null,
+      elevation_gain_m: null,
+    });
+    server.use(
+      http.get("/api/me/results", () =>
+        HttpResponse.json({
+          items: [
+            result(1, "Undated", null),
+            result(2, "Older", "2024-03-01T08:00:00Z"),
+            result(3, "Newer", "2025-06-01T08:00:00Z"),
+          ],
+          min_training_results: 3,
+        }),
+      ),
+    );
+    await view.queryClient.invalidateQueries({ queryKey: ["me", "results"] });
+
+    const races = await screen.findByRole("list", { name: "Your most recent claimed results" });
+    await waitFor(() => {
+      expect(
+        within(races)
+          .getAllByRole("link")
+          .map((link) => link.textContent),
+      ).toEqual(["Newer", "Older", "Undated"]);
+    });
   });
 
   it("offers to add a course when there are none", async () => {
