@@ -168,3 +168,33 @@ def test_search_query_uses_the_trigram_index(db_session: Session, seeded: Seeded
     plan = "\n".join(row[0] for row in rows)
 
     assert "results_name_trgm" in plan
+
+
+def test_objective_follows_the_closest_finisher(client: TestClient, seeded: Seeded) -> None:
+    response = client.post(
+        f"/api/races/{seeded.race.id}/objective",
+        json={"finish_seconds": 80_000},
+        headers={"X-CSRF-Token": client.get("/api/auth/me").json()["csrf_token"]},
+    )
+
+    body = response.json()
+    assert response.status_code == 200, body
+    assert body["reference"]["bib"] == "2"  # 86,400 s is closest to 80,000 s
+    finish = body["control_points"][-1]
+    assert finish["elapsed_seconds"] == 86_400
+    # The window around the 2nd finisher holds the first three.
+    assert finish["mean_elapsed_seconds"] == (72_000 + 86_400 + 108_000) // 3
+    assert [p["control_point_id"] for p in body["control_points"]] == [
+        cp.id for cp in seeded.points
+    ]
+
+
+def test_objective_needs_a_positive_time(client: TestClient, seeded: Seeded) -> None:
+    csrf = client.get("/api/auth/me").json()["csrf_token"]
+    response = client.post(
+        f"/api/races/{seeded.race.id}/objective",
+        json={"finish_seconds": 0},
+        headers={"X-CSRF-Token": csrf},
+    )
+
+    assert response.status_code == 422

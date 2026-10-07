@@ -1,10 +1,12 @@
 """Read-side queries for events, races and results. Every query here is index-backed (04)."""
 
+import math
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
+import pandas as pd
 from sqlalchemy import Row, and_, func, literal, or_, select, text, tuple_
 from sqlalchemy.orm import Session
 
@@ -16,7 +18,8 @@ from mltrail.db.models import (
     ResultStatus,
     TimingPoint,
 )
-from mltrail.domain.exceptions import NotFound
+from mltrail.domain import results as analysis_mod
+from mltrail.domain.exceptions import NotFound, ValidationFailed
 from mltrail.domain.splits import fill_interior_gaps
 
 # NAME_SEARCH_EXPR with qualified columns, so it works in joins; the planner matches it to
@@ -202,4 +205,83 @@ def search_results(db: Session, *, q: str, limit: int) -> list[Row[Result, Race,
             .order_by(score.desc(), Event.year.desc(), Result.id)
             .limit(limit)
         ).all()
+    )
+
+
+@dataclass(frozen=True)
+class ObjectivePoint:
+    control_point_id: int
+    elapsed_seconds: int
+    pace_seconds_per_km: float | None
+    normalised_pace: float | None
+    mean_elapsed_seconds: int
+    mean_pace_seconds_per_km: float | None
+    mean_normalised_pace: float | None
+
+
+@dataclass(frozen=True)
+class ObjectivePlan:
+    reference: Result
+    neighbours: int
+    points: list[ObjectivePoint]
+
+
+def objective_plan(
+    db: Session, race_id: int, points: list[ControlPoint], finish_seconds: int, n: int = 5
+) -> ObjectivePlan:
+    """Target splits for a finish time: the closest finisher's, and the mean of the runners
+    around them (port of the legacy Results objective)."""
+    table = race_table(db, race_id, points)
+    usable = [
+        k
+        for k, cp in enumerate(points)
+        if cp.distance_km is not None and cp.elevation_gain_m is not None
+    ]
+    finishers = (
+        [
+            k
+            for k, r in enumerate(table.runners)
+            if r.status is ResultStatus.FINISHED and table.splits[usable[-1]][k] is not None
+        ]
+        if usable
+        else []
+    )
+    if len(usable) < 2 or not finishers:
+        raise ValidationFailed("This race has no finishers with split times to compare with.")
+    names = [str(points[k].id) for k in usable]
+    clock = pd.DataFrame(
+        [[table.splits[c][r] for c in usable] for r in finishers],
+        columns=names,
+        dtype=float,
+    )
+    course = {
+        str(points[k].id): analysis_mod.ControlPoint(
+            float(points[k].distance_km or 0),
+            points[k].elevation_gain_m or 0,
+            -(points[k].elevation_loss_m or 0),
+        )
+        for k in usable
+    }
+    analysis = analysis_mod.analyse_race(clock, course, offset=0)
+    plan = analysis_mod.objective(analysis, finish_seconds, n=n)
+
+    def number(value: float) -> float | None:
+        return None if value is None or math.isnan(value) else float(value)
+
+    reference = table.runners[finishers[int(analysis.elapsed.index[plan.position])]]
+    return ObjectivePlan(
+        reference=reference,
+        neighbours=n - 1,
+        points=[
+            ObjectivePoint(
+                control_point_id=int(name),
+                elapsed_seconds=int(plan.elapsed[name]),
+                pace_seconds_per_km=number(plan.paces[name]),
+                normalised_pace=number(plan.paces_norm[name]),
+                mean_elapsed_seconds=int(plan.mean_elapsed[name]),
+                mean_pace_seconds_per_km=number(plan.mean_paces[name]),
+                mean_normalised_pace=number(plan.mean_paces_norm[name]),
+            )
+            for name in analysis.control_points
+        ],
     )

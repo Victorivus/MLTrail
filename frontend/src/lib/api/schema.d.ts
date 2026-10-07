@@ -428,6 +428,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/api/races/{race_id}/objective": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Race Objective
+     * @description Target splits for a finish time, from the finishers closest to it.
+     */
+    post: operations["race_objective_api_races__race_id__objective_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/api/races/{race_id}/results": {
     parameters: {
       query?: never;
@@ -845,6 +865,55 @@ export interface components {
       /** Min Training Results */
       min_training_results: number;
     };
+    /** ObjectiveOut */
+    ObjectiveOut: {
+      /** Control Points */
+      control_points: components["schemas"]["ObjectivePointOut"][];
+      /** Finish Seconds */
+      finish_seconds: number;
+      /** Neighbours */
+      neighbours: number;
+      /** Race Id */
+      race_id: number;
+      reference: components["schemas"]["ObjectiveReference"];
+    };
+    /** ObjectivePointOut */
+    ObjectivePointOut: {
+      /** Control Point Id */
+      control_point_id: number;
+      /** Elapsed Seconds */
+      elapsed_seconds: number;
+      /** Mean Elapsed Seconds */
+      mean_elapsed_seconds: number;
+      /** Mean Normalised Pace */
+      mean_normalised_pace: number | null;
+      /** Mean Pace Seconds Per Km */
+      mean_pace_seconds_per_km: number | null;
+      /** Normalised Pace */
+      normalised_pace: number | null;
+      /** Pace Seconds Per Km */
+      pace_seconds_per_km: number | null;
+    };
+    /** ObjectiveReference */
+    ObjectiveReference: {
+      /** Bib */
+      bib: string;
+      /** Finish Seconds */
+      finish_seconds: number | null;
+      /** Name */
+      name: string | null;
+      /** Position */
+      position: number | null;
+      /** Result Id */
+      result_id: number;
+      /** Surname */
+      surname: string | null;
+    };
+    /** ObjectiveRequest */
+    ObjectiveRequest: {
+      /** Finish Seconds */
+      finish_seconds: number;
+    };
     /** PasswordChange */
     PasswordChange: {
       /** Current Password */
@@ -1186,6 +1255,10 @@ export type ModelOut = components["schemas"]["ModelOut"];
 export type ModelStatus = components["schemas"]["ModelStatus"];
 export type MyResult = components["schemas"]["MyResult"];
 export type MyResults = components["schemas"]["MyResults"];
+export type ObjectiveOut = components["schemas"]["ObjectiveOut"];
+export type ObjectivePointOut = components["schemas"]["ObjectivePointOut"];
+export type ObjectiveReference = components["schemas"]["ObjectiveReference"];
+export type ObjectiveRequest = components["schemas"]["ObjectiveRequest"];
 export type PasswordChange = components["schemas"]["PasswordChange"];
 export type PredictedSegment = components["schemas"]["PredictedSegment"];
 export type Prediction = components["schemas"]["Prediction"];
@@ -5186,6 +5259,142 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["RaceDetail"];
+        };
+      };
+      /** @description Bad Request */
+      400: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+          "application/problem+json": unknown;
+        };
+      };
+      /** @description Unauthorized */
+      401: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+          "application/problem+json": unknown;
+        };
+      };
+      /** @description Forbidden */
+      403: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+          "application/problem+json": unknown;
+        };
+      };
+      /** @description Not Found */
+      404: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+          "application/problem+json": unknown;
+        };
+      };
+      /** @description Conflict */
+      409: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+          "application/problem+json": unknown;
+        };
+      };
+      /** @description Request Entity Too Large */
+      413: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+          "application/problem+json": unknown;
+        };
+      };
+      /** @description Unsupported Media Type */
+      415: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+          "application/problem+json": unknown;
+        };
+      };
+      /** @description Unprocessable Entity */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+          "application/problem+json": unknown;
+        };
+      };
+      /** @description Too Many Requests */
+      429: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+          "application/problem+json": unknown;
+        };
+      };
+      /** @description Internal Server Error */
+      500: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+          "application/problem+json": unknown;
+        };
+      };
+      /** @description Service Unavailable */
+      503: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Problem"];
+          "application/problem+json": unknown;
+        };
+      };
+    };
+  };
+  race_objective_api_races__race_id__objective_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        race_id: number;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ObjectiveRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ObjectiveOut"];
         };
       };
       /** @description Bad Request */

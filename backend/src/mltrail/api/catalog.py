@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
+from pydantic import Field
 
 from mltrail.api.deps import SessionDep, get_auth
 from mltrail.api.pagination import Limit, decode_cursor, encode_cursor
@@ -318,4 +319,60 @@ def search_results(
             )
             for result, race, event, _ in rows
         ]
+    )
+
+
+class ObjectiveRequest(Schema):
+    finish_seconds: Annotated[int, Field(gt=0, le=14 * 24 * 3600)]
+
+
+class ObjectivePointOut(Schema):
+    control_point_id: int
+    # The reference runner's split and leg paces (s/km; normalised: per km + D+/100).
+    elapsed_seconds: int
+    pace_seconds_per_km: float | None
+    normalised_pace: float | None
+    # The same, averaged over the runners around the reference.
+    mean_elapsed_seconds: int
+    mean_pace_seconds_per_km: float | None
+    mean_normalised_pace: float | None
+
+
+class ObjectiveReference(Schema):
+    result_id: int
+    bib: str
+    surname: str | None
+    name: str | None
+    position: int | None
+    finish_seconds: int | None
+
+
+class ObjectiveOut(Schema):
+    race_id: int
+    finish_seconds: int
+    reference: ObjectiveReference
+    neighbours: int
+    # Control points nobody passed are left out.
+    control_points: list[ObjectivePointOut]
+
+
+@router.post("/races/{race_id}/objective")
+def race_objective(race_id: int, body: ObjectiveRequest, db: SessionDep) -> ObjectiveOut:
+    """Target splits for a finish time, from the finishers closest to it."""
+    _, _, points = queries.get_race(db, race_id)
+    plan = queries.objective_plan(db, race_id, points, body.finish_seconds)
+    ref = plan.reference
+    return ObjectiveOut(
+        race_id=race_id,
+        finish_seconds=body.finish_seconds,
+        reference=ObjectiveReference(
+            result_id=ref.id,
+            bib=ref.bib,
+            surname=ref.surname,
+            name=ref.name,
+            position=ref.position,
+            finish_seconds=ref.finish_seconds,
+        ),
+        neighbours=plan.neighbours,
+        control_points=[ObjectivePointOut(**vars(p)) for p in plan.points],
     )

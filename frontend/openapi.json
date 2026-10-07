@@ -1066,6 +1066,197 @@
         "title": "MyResults",
         "type": "object"
       },
+      "ObjectiveOut": {
+        "additionalProperties": false,
+        "properties": {
+          "control_points": {
+            "items": {
+              "$ref": "#/components/schemas/ObjectivePointOut"
+            },
+            "title": "Control Points",
+            "type": "array"
+          },
+          "finish_seconds": {
+            "title": "Finish Seconds",
+            "type": "integer"
+          },
+          "neighbours": {
+            "title": "Neighbours",
+            "type": "integer"
+          },
+          "race_id": {
+            "title": "Race Id",
+            "type": "integer"
+          },
+          "reference": {
+            "$ref": "#/components/schemas/ObjectiveReference"
+          }
+        },
+        "required": [
+          "race_id",
+          "finish_seconds",
+          "reference",
+          "neighbours",
+          "control_points"
+        ],
+        "title": "ObjectiveOut",
+        "type": "object"
+      },
+      "ObjectivePointOut": {
+        "additionalProperties": false,
+        "properties": {
+          "control_point_id": {
+            "title": "Control Point Id",
+            "type": "integer"
+          },
+          "elapsed_seconds": {
+            "title": "Elapsed Seconds",
+            "type": "integer"
+          },
+          "mean_elapsed_seconds": {
+            "title": "Mean Elapsed Seconds",
+            "type": "integer"
+          },
+          "mean_normalised_pace": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Normalised Pace"
+          },
+          "mean_pace_seconds_per_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mean Pace Seconds Per Km"
+          },
+          "normalised_pace": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normalised Pace"
+          },
+          "pace_seconds_per_km": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pace Seconds Per Km"
+          }
+        },
+        "required": [
+          "control_point_id",
+          "elapsed_seconds",
+          "pace_seconds_per_km",
+          "normalised_pace",
+          "mean_elapsed_seconds",
+          "mean_pace_seconds_per_km",
+          "mean_normalised_pace"
+        ],
+        "title": "ObjectivePointOut",
+        "type": "object"
+      },
+      "ObjectiveReference": {
+        "additionalProperties": false,
+        "properties": {
+          "bib": {
+            "title": "Bib",
+            "type": "string"
+          },
+          "finish_seconds": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finish Seconds"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "result_id": {
+            "title": "Result Id",
+            "type": "integer"
+          },
+          "surname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Surname"
+          }
+        },
+        "required": [
+          "result_id",
+          "bib",
+          "surname",
+          "name",
+          "position",
+          "finish_seconds"
+        ],
+        "title": "ObjectiveReference",
+        "type": "object"
+      },
+      "ObjectiveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "finish_seconds": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1209600.0,
+            "title": "Finish Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "finish_seconds"
+        ],
+        "title": "ObjectiveRequest",
+        "type": "object"
+      },
       "PasswordChange": {
         "additionalProperties": false,
         "properties": {
@@ -6868,6 +7059,170 @@
           }
         },
         "summary": "Get Race",
+        "tags": [
+          "catalog"
+        ]
+      }
+    },
+    "/api/races/{race_id}/objective": {
+      "post": {
+        "description": "Target splits for a finish time, from the finishers closest to it.",
+        "operationId": "race_objective_api_races__race_id__objective_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "race_id",
+            "required": true,
+            "schema": {
+              "title": "Race Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ObjectiveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObjectiveOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Request Entity Too Large"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unsupported Media Type"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Entity"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Too Many Requests"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Internal Server Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "summary": "Race Objective",
         "tags": [
           "catalog"
         ]
