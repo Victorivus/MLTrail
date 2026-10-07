@@ -9,7 +9,7 @@ services:
   api:
     command:
       ["uvicorn", "mltrail.api.app:create_app", "--factory", "--reload",
-       "--host", "0.0.0.0", "--port", "8000"]
+       "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
@@ -18,3 +18,8 @@ services:
   worker:
     volumes:
       - ../backend/src:/app/src
+
+  # The built app on http://localhost:8080 (for hot reload use `make web` on :5173 instead).
+  web:
+    ports: !override
+      - "127.0.0.1:8080:8080"

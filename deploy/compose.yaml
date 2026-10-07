@@ -43,6 +43,28 @@ services:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  # Caddy: serves the built SPA and proxies /api; the only service with published ports.
+  web:
+    build: ../frontend
+    image: mltrail-web
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:8080}   # a domain here turns on automatic HTTPS
+      API_UPSTREAM: api:8000
+    ports:
+      - "80:8080"
+      - "443:8443"
+      - "443:8443/udp"   # HTTP/3
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
   # Trains models (and later runs ingestion), so that work never runs inside a request.
   worker:
     image: mltrail-backend
@@ -64,3 +86,5 @@ volumes:
   pgdata:
   # Terrain tiles: re-downloadable, so not backed up (see docs/refactor/08-operations.md).
   dem:
+  caddy_data:
+  caddy_config:
