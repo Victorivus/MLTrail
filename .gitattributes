@@ -3,3 +3,4 @@
 Makefile    text eol=lf
 backend/**  text eol=lf
 deploy/**   text eol=lf
+frontend/** text eol=lf

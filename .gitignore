@@ -38,6 +38,11 @@ examples/*.ipynb
 !deploy/
 !deploy/**
 backend/.venv/
+!frontend/
+!frontend/**
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
 **/__pycache__/
 **/.mypy_cache/
 **/.pytest_cache/

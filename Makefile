@@ -1,7 +1,9 @@
 COMPOSE := docker compose --env-file deploy/dev.env -f deploy/compose.yaml -f deploy/compose.dev.yaml
 TEST_DATABASE_URL := postgresql://mltrail:mltrail@127.0.0.1:5432/mltrail_test
+# pnpm without a global install: npx fetches this exact version (see frontend/README.md).
+PNPM := npx --yes pnpm@12.10.1
 
-.PHONY: dev db down test lint format user import-legacy
+.PHONY: dev db down test lint format user import-legacy web web-test web-lint web-build
 
 dev: ## Postgres + API with hot reload on http://127.0.0.1:8000
 	$(COMPOSE) up --build
@@ -30,3 +32,15 @@ lint:
 
 format:
 	cd backend && uv run ruff check --fix && uv run ruff format
+
+web: ## Front end: install deps and start Vite on http://localhost:5173 (proxies /api to :8000)
+	cd frontend && $(PNPM) install && $(PNPM) dev
+
+web-test:
+	cd frontend && $(PNPM) install --frozen-lockfile && $(PNPM) test
+
+web-lint:
+	cd frontend && $(PNPM) install --frozen-lockfile && $(PNPM) lint && $(PNPM) typecheck && $(PNPM) format:check
+
+web-build: ## Production bundle in frontend/dist, plus the first-load JS budget check
+	cd frontend && $(PNPM) install --frozen-lockfile && $(PNPM) build && $(PNPM) size
