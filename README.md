@@ -6,33 +6,42 @@ Lib to process results, make analysis of Trail running races and eventually buil
 
 # New web app (in progress)
 
-The Streamlit app is being replaced by a FastAPI + PostgreSQL backend and a
-React front end, specified in [`docs/refactor/`](docs/refactor/README.md).
-The new code lives in `backend/` and `deploy/`; it runs alongside the
-Streamlit app until cutover.
+The Streamlit app is being replaced by a FastAPI + PostgreSQL backend, a React
+front end and a background worker, specified in
+[`docs/refactor/`](docs/refactor/README.md). The new code lives in `backend/`,
+`frontend/` and `deploy/`; it runs alongside the Streamlit app until cutover
+(its Compose project is `mltrail-web`, so the two don't collide).
 
-Requirements: Docker, [uv](https://docs.astral.sh/uv/) and `make`.
+Requirements: Docker, [uv](https://docs.astral.sh/uv/), Node 22+ and `make`
+(pnpm runs through `npx`, nothing to install).
 
-```
-make dev    # Postgres + API (hot reload) + training worker; API on http://127.0.0.1:8000
-make test   # starts Postgres if needed, then runs the backend tests
-make lint   # ruff + mypy --strict + import-linter
-make down   # stop the stack (data is kept in Docker volumes)
-```
-
-First run, with real data:
+First run, with your real data:
 
 ```
-make db
-make import-legacy ADMINS=vic          # copies data/events.db into Postgres (~10 min, read-only)
-make dev
-make user NAME=ana EMAIL=ana@example.com [ADMIN=1]   # or use an imported account
+make db                                 # Postgres only
+make import-legacy ADMINS=vic           # copy data/events.db into Postgres (~10 min, read-only)
+make dev                                # db + api + worker + web
 ```
 
-`make import-legacy` reads the legacy SQLite database (`LEGACY_DB=…` to point
-elsewhere), validates the copy and only commits if it matches. Imported users
-keep their passwords. The `worker` service trains models and fetches terrain
-tiles for uploaded GPX courses, so neither ever runs inside a web request.
+Then open **http://localhost:8080** and sign in with an imported account (they
+keep their passwords; `ADMINS=` makes them admins), or create one with
+`make user NAME=ana EMAIL=ana@example.com ADMIN=1`. Models trained with the
+Streamlit app need one retrain: the app says so on the Model page.
+
+| Command | What it does |
+|---------|--------------|
+| `make dev` | The whole stack; the built app on :8080 (Caddy), the API on :8000 with hot reload |
+| `make web` | The front end with hot reload on http://localhost:5173 (against the same API) |
+| `make test` / `make lint` | Backend tests against Postgres / ruff, mypy --strict, import-linter |
+| `make web-test` / `make web-lint` / `make web-build` | Front-end tests / eslint, tsc, prettier / build + bundle budget |
+| `make e2e` | Browser journeys with accessibility checks against the running stack |
+| `make api-client` | Regenerate the front end's typed client after an API change |
+| `make down` | Stop the stack (data stays in Docker volumes) |
+
+`make import-legacy` validates the copy (row counts, per-race finish times,
+1,000 sampled results) and only commits if it matches; `LEGACY_DB=…` points it
+elsewhere. The `worker` service trains models and fetches terrain tiles for
+GPX courses, so neither ever runs inside a web request.
 
 # Installation
 
