@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 
-from mltrail.api import admin, auth, health, invites
+from mltrail.api import admin, auth, catalog, health, invites
 from mltrail.api.deps import check_origin
 from mltrail.api.middleware import request_context
 from mltrail.api.problems import install_problem_handlers
@@ -39,6 +39,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     install_problem_handlers(app)
     app.middleware("http")(request_context)
-    for module in (health, auth, invites, admin):
+    for module in (health, auth, invites, admin, catalog):
         app.include_router(module.router, prefix="/api")
     return app

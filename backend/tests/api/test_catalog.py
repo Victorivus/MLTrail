@@ -1,0 +1,170 @@
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from mltrail.db.models import Event
+from tests.api.helpers import login, make_user
+from tests.api.seed import Seeded, seed_race
+
+
+@pytest.fixture
+def seeded(client: TestClient, db_session: Session) -> Seeded:
+    make_user(db_session)
+    login(client)
+    return seed_race(db_session)
+
+
+@pytest.mark.parametrize(
+    "path", ["/api/events", "/api/events/1", "/api/races/1", "/api/results/search?q=garcia"]
+)
+def test_catalog_needs_a_login(client: TestClient, path: str) -> None:
+    assert client.get(path).status_code == 401
+
+
+def test_events_newest_first_with_race_counts(client: TestClient, seeded: Seeded) -> None:
+    items = client.get("/api/events").json()["items"]
+
+    assert [(e["code"], e["year"], e["race_count"]) for e in items] == [
+        ("utmb", 2024, 1),
+        ("tor", 2023, 1),
+    ]
+
+
+def test_event_search_ignores_accents(client: TestClient, seeded: Seeded) -> None:
+    items = client.get("/api/events", params={"q": "geants"}).json()["items"]
+
+    assert [e["code"] for e in items] == ["tor"]
+
+
+def test_events_paginate(client: TestClient, seeded: Seeded, db_session: Session) -> None:
+    db_session.add_all(Event(code=f"e{i}", year=2020, name=f"Event {i}") for i in range(5))
+    db_session.flush()
+
+    seen: list[str] = []
+    cursor = None
+    while True:
+        params: dict[str, str | int] = {"limit": 3}
+        if cursor:
+            params["cursor"] = cursor
+        page = client.get("/api/events", params=params).json()
+        seen += [e["code"] for e in page["items"]]
+        cursor = page["next_cursor"]
+        if cursor is None:
+            break
+
+    assert seen == ["utmb", "tor", "e0", "e1", "e2", "e3", "e4"]
+
+
+def test_bad_cursor(client: TestClient, seeded: Seeded) -> None:
+    assert client.get("/api/events", params={"cursor": "garbage"}).status_code == 422
+
+
+def test_event_detail_lists_races(client: TestClient, seeded: Seeded) -> None:
+    body = client.get(f"/api/events/{seeded.event.id}").json()
+
+    assert body["name"] == "UTMB Mont-Blanc"
+    assert [(r["code"], r["runners"], r["finishers"]) for r in body["races"]] == [("ccc", 4, 3)]
+
+
+def test_unknown_ids_are_404(client: TestClient, seeded: Seeded) -> None:
+    assert client.get("/api/events/999999").status_code == 404
+    assert client.get("/api/races/999999").status_code == 404
+    assert client.get("/api/races/999999/results").status_code == 404
+
+
+def test_race_detail(client: TestClient, seeded: Seeded) -> None:
+    body = client.get(f"/api/races/{seeded.race.id}").json()
+
+    assert body["event"]["code"] == "utmb"
+    assert body["start_at"] == "2024-08-30T09:00:00Z"
+    assert [(cp["seq"], cp["code"], cp["distance_km"]) for cp in body["control_points"]] == [
+        (1, "start", 0.0),
+        (2, "a", 10.0),
+        (3, "b", 30.0),
+        (4, "finish", 100.0),
+    ]
+
+
+def test_legacy_link_lookup(client: TestClient, seeded: Seeded) -> None:
+    found = client.get("/api/races/lookup", params={"event": "utmb", "year": 2024, "race": "ccc"})
+    missing = client.get("/api/races/lookup", params={"event": "utmb", "year": 2019, "race": "x"})
+
+    assert found.json() == {"race_id": seeded.race.id, "event_id": seeded.event.id}
+    assert missing.status_code == 404
+
+
+def test_results_are_columnar(client: TestClient, seeded: Seeded) -> None:
+    body = client.get(f"/api/races/{seeded.race.id}/results").json()
+
+    runners = body["runners"]
+    assert runners["bib"] == ["1", "2", "4", "3"]  # by position, non-finishers last
+    assert runners["status"] == ["finished", "finished", "finished", "dnf"]
+    assert body["control_point_ids"] == [cp.id for cp in seeded.points]
+    # splits[cp][runner]
+    assert body["splits"][2] == [3600 + (72000 - 3600) // 2, 21600, 30000, None]
+    assert body["interpolated"][2] == [True, False, False, False]
+    assert body["splits"][3] == [72000, 86400, 108000, None]  # the DNF stopped after "a"
+    assert runners["wave_offset_seconds"] == [None, 600, None, None]
+
+
+def test_stats_use_finishers_recorded_passages(client: TestClient, seeded: Seeded) -> None:
+    body = client.get(f"/api/races/{seeded.race.id}/stats").json()
+
+    assert body["finishers"] == 3
+    at_b = body["control_points"][2]
+    assert at_b["runners"] == 2  # the interpolated passage doesn't count
+    assert at_b["elapsed_seconds"]["p50"] == (21600 + 30000) / 2
+    start = body["control_points"][0]
+    assert start["pace_seconds_per_km"] is None
+
+
+@pytest.mark.parametrize("q", ["garcia", "Garcia, José", "GARCIA JOSE", "garsia"])
+def test_name_search_tolerates_accents_case_and_typos(
+    client: TestClient, seeded: Seeded, q: str
+) -> None:
+    items = client.get("/api/results/search", params={"q": q}).json()["items"]
+
+    assert items[0]["surname"] == "GARCÍA"
+    assert items[0]["event"]["code"] == "utmb" and items[0]["race_name"] == "CCC"
+
+
+def test_hidden_results_are_not_searchable(client: TestClient, seeded: Seeded) -> None:
+    items = client.get("/api/results/search", params={"q": "hidden"}).json()["items"]
+
+    assert items == []
+
+
+def test_search_needs_two_characters(client: TestClient, seeded: Seeded) -> None:
+    assert client.get("/api/results/search", params={"q": "g"}).status_code == 422
+
+
+def test_name_search_uses_the_trigram_index(db_session: Session, seeded: Seeded) -> None:
+    from mltrail.db.models import NAME_SEARCH_EXPR
+
+    db_session.execute(text("SET LOCAL enable_seqscan = off"))
+    plan = "\n".join(
+        db_session.scalars(
+            text(
+                f"EXPLAIN SELECT id FROM results"
+                f" WHERE f_unaccent(lower('garcia')) <% {NAME_SEARCH_EXPR}"
+            )
+        )
+    )
+
+    assert "results_name_trgm" in plan
+
+
+def test_search_query_uses_the_trigram_index(db_session: Session, seeded: Seeded) -> None:
+    from sqlalchemy import select
+
+    from mltrail.catalog.queries import _folded, name_search_expr
+    from mltrail.db.models import Result
+
+    db_session.execute(text("SET LOCAL enable_seqscan = off"))
+    statement = select(Result.id).where(_folded("garcia").op("<%")(name_search_expr))
+    compiled = statement.compile(db_session.get_bind())
+    rows = db_session.connection().exec_driver_sql(f"EXPLAIN {compiled}", compiled.params)
+    plan = "\n".join(row[0] for row in rows)
+
+    assert "results_name_trgm" in plan
