@@ -41,6 +41,8 @@ backend/.venv/
 !frontend/
 !frontend/**
 frontend/node_modules/
+frontend/playwright-report/
+frontend/test-results/
 frontend/dist/
 frontend/coverage/
 **/__pycache__/

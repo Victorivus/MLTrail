@@ -3,7 +3,7 @@ TEST_DATABASE_URL := postgresql://mltrail:mltrail@127.0.0.1:5432/mltrail_test
 # pnpm without a global install: npx fetches this exact version (see frontend/README.md).
 PNPM := npx --yes pnpm@12.10.1
 
-.PHONY: dev db down test lint format user import-legacy api-client web web-test web-lint web-build
+.PHONY: dev db down test lint format user import-legacy api-client web web-test web-lint web-build e2e
 
 dev: ## Postgres + API with hot reload on http://127.0.0.1:8000
 	$(COMPOSE) up --build
@@ -48,3 +48,6 @@ web-lint:
 
 web-build: ## Production bundle in frontend/dist, plus the first-load JS budget check
 	cd frontend && $(PNPM) install --frozen-lockfile && $(PNPM) build && $(PNPM) size
+
+e2e: ## Browser tests against the running stack (make dev): journeys + accessibility checks
+	cd frontend && $(PNPM) exec playwright install chromium && $(PNPM) exec playwright test
