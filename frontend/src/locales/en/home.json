@@ -1,0 +1,33 @@
+{
+  "greeting": {
+    "morning": "Good morning, {{name}}",
+    "afternoon": "Good afternoon, {{name}}",
+    "evening": "Good evening, {{name}}"
+  },
+  "subtitle": "Your races, your model and your next course, in one place.",
+  "model": {
+    "title": "Your model",
+    "status": "Not trained",
+    "emptyTitle": "Train a model on your own races",
+    "emptyBody": "Claim at least 3 of your results and MLTrail learns how you pace climbs, descents and long days, then predicts your splits on any course.",
+    "cta": "Find my results",
+    "steps": {
+      "label": "How it works",
+      "claim": "Claim your results",
+      "train": "Train your model",
+      "predict": "Predict any course"
+    }
+  },
+  "courses": {
+    "title": "Saved courses",
+    "emptyTitle": "No courses yet",
+    "emptyBody": "Upload a GPX file to see its profile, split it into segments and get a time for each.",
+    "cta": "Add a course"
+  },
+  "races": {
+    "title": "Recent races",
+    "emptyTitle": "No races viewed yet",
+    "emptyBody": "Browse results from LiveTrail events, with splits at every checkpoint.",
+    "cta": "Browse races"
+  }
+}

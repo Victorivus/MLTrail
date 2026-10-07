@@ -1,0 +1,70 @@
+{
+  "appName": "MLTrail",
+  "logoLabel": "MLTrail home",
+  "skipToContent": "Skip to content",
+  "nav": {
+    "label": "Main",
+    "home": "Home",
+    "races": "Races",
+    "myResults": "My results",
+    "model": "Model",
+    "courses": "Courses",
+    "admin": "Admin",
+    "openMenu": "Open menu",
+    "menuTitle": "Menu"
+  },
+  "userMenu": {
+    "trigger": "Account menu",
+    "settings": "Settings",
+    "logout": "Log out",
+    "loggingOut": "Logging out…",
+    "role": {
+      "user": "Member",
+      "admin": "Admin"
+    }
+  },
+  "theme": {
+    "label": "Theme",
+    "cycle": "Change theme (now {{current}})",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "actions": {
+    "close": "Close",
+    "retry": "Try again",
+    "retrying": "Retrying…",
+    "goHome": "Back to home",
+    "reload": "Reload page",
+    "copy": "Copy",
+    "copied": "Copied"
+  },
+  "password": {
+    "show": "Show password",
+    "hide": "Hide password"
+  },
+  "states": {
+    "loading": "Loading…",
+    "error": {
+      "title": "Something went wrong",
+      "generic": "We couldn't load this. Check your connection and try again.",
+      "network": "We couldn't reach MLTrail. Check your connection and try again.",
+      "server": "The server ran into a problem with this request. Try again in a moment.",
+      "notFound": "We couldn't find what you were looking for.",
+      "unexpected": "An unexpected error stopped this page from loading. Reloading usually helps.",
+      "requestId": "Reference",
+      "copyRequestId": "Copy reference {{id}}",
+      "supportHint": "If this keeps happening, share the reference with an admin."
+    },
+    "notFound": {
+      "code": "404",
+      "title": "This trail doesn't go anywhere",
+      "description": "The page you were looking for doesn't exist, or you don't have access to it."
+    },
+    "comingSoon": {
+      "badge": "Coming soon",
+      "title": "Under construction",
+      "description": "This part of MLTrail is being rebuilt for the new app and will arrive in an upcoming release."
+    }
+  }
+}

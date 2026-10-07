@@ -1,0 +1,37 @@
+{
+  "races": {
+    "title": "Races",
+    "description": "Browse and search events by name, year and country, then open a race."
+  },
+  "race": {
+    "title": "Race {{id}}",
+    "description": "Results, charts, objective pacing and your prediction for this race.",
+    "tabs": {
+      "label": "Race views",
+      "results": "Results",
+      "charts": "Charts",
+      "objective": "Objective",
+      "predict": "Predict"
+    }
+  },
+  "myResults": {
+    "title": "My results",
+    "description": "Find yourself in past races, claim your results and choose which ones train your model."
+  },
+  "model": {
+    "title": "Model",
+    "description": "Train or retrain your model, follow its progress and compare versions."
+  },
+  "courses": {
+    "title": "Courses",
+    "description": "Upload GPX courses, split them into segments and predict each one."
+  },
+  "course": {
+    "title": "Course {{id}}",
+    "description": "Map, elevation profile, splits and prediction for this course."
+  },
+  "admin": {
+    "title": "Admin",
+    "description": "Users and invites, ingestion runs and the audit log."
+  }
+}
