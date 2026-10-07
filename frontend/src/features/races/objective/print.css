@@ -1,0 +1,34 @@
+/*
+ * Printing the objective tab prints only the pace card: everything else on
+ * the page is hidden while a [data-pace-card] element is present. The card
+ * selectors repeat `body:has(...)` so they outrank the hiding rule.
+ */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  html:has([data-pace-card]),
+  body:has([data-pace-card]) {
+    background: #fff !important;
+  }
+
+  body:has([data-pace-card]) * {
+    visibility: hidden !important;
+  }
+
+  /* Ink on paper, whatever the screen theme. */
+  body:has([data-pace-card]) [data-pace-card],
+  body:has([data-pace-card]) [data-pace-card] * {
+    visibility: visible !important;
+    color: #000 !important;
+    background: transparent !important;
+  }
+
+  body:has([data-pace-card]) [data-pace-card] {
+    position: absolute;
+    inset: 0 0 auto 0;
+    display: block !important;
+    background: #fff !important;
+  }
+}

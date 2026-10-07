@@ -1,13 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useTranslation } from "react-i18next";
 
-import { PlaceholderPage } from "@/components/placeholder-page";
+import { RacesPage } from "@/features/races/races-page";
+import { validateRacesSearch } from "@/features/races/search";
 
 export const Route = createFileRoute("/_app/races/")({
+  validateSearch: validateRacesSearch,
   component: RacesPage,
 });
-
-function RacesPage() {
-  const { t } = useTranslation("pages");
-  return <PlaceholderPage title={t("races.title")} description={t("races.description")} />;
-}

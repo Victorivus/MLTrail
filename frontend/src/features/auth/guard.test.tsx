@@ -16,7 +16,7 @@ describe("route guard", () => {
     await user.type(screen.getByLabelText("Password"), MOCK_PASSWORD);
     await user.click(screen.getByRole("button", { name: "Sign in" }));
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Race 42" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "UTMB" })).toBeInTheDocument();
     expect(location().pathname).toBe("/races/42");
     expect(location().search).toEqual({ tab: "charts" });
     expect(screen.getByRole("link", { name: "Charts" })).toHaveAttribute("aria-current", "page");
