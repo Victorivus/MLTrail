@@ -5,11 +5,17 @@ import {
   formatApproxDuration,
   formatDate,
   formatDateTime,
+  formatClockTime,
+  formatCount,
   formatDistance,
   formatDuration,
+  formatDurationDelta,
   formatElevation,
   formatPace,
+  formatPaceClock,
   formatRelativeTime,
+  formatTimeOfDay,
+  formatZonedDateTime,
 } from "./format";
 
 describe("formatDuration", () => {
@@ -163,5 +169,88 @@ describe("formatApproxDuration", () => {
   it("shows missing values as a dash", () => {
     expect(formatApproxDuration(null, "en")).toBe(MISSING);
     expect(formatApproxDuration(Number.NaN, "en")).toBe(MISSING);
+  });
+});
+
+describe("formatPaceClock", () => {
+  it("formats M:SS without the unit", () => {
+    expect(formatPaceClock(412.4, "en")).toBe("6:52");
+    expect(formatPaceClock(3900, "en")).toBe("65:00");
+  });
+
+  it.each([null, Number.NaN, -5])("%s → dash", (value) => {
+    expect(formatPaceClock(value, "en")).toBe(MISSING);
+  });
+});
+
+describe("formatDurationDelta", () => {
+  it("always shows the sign", () => {
+    expect(formatDurationDelta(4980, "en")).toBe("+1:23:00");
+    expect(formatDurationDelta(-300, "en")).toBe("-0:05:00");
+    expect(formatDurationDelta(0, "en")).toBe("0:00:00");
+  });
+
+  it("returns a dash for missing values", () => {
+    expect(formatDurationDelta(null, "en")).toBe(MISSING);
+  });
+});
+
+describe("formatCount", () => {
+  it("groups thousands in the locale", () => {
+    expect(formatCount(2034, "en")).toBe("2,034");
+    expect(formatCount(2034, "de")).toBe("2.034");
+    expect(formatCount(undefined, "en")).toBe(MISSING);
+  });
+});
+
+describe("formatTimeOfDay", () => {
+  const instant = Date.parse("2025-08-29T16:42:05Z");
+
+  it("formats a 24-hour clock in the given zone", () => {
+    expect(formatTimeOfDay(instant, { timeZone: "Europe/Paris" }, "en")).toBe("18:42:05");
+    expect(formatTimeOfDay(instant, { timeZone: "UTC" }, "en")).toBe("16:42:05");
+  });
+
+  it("can drop the seconds", () => {
+    expect(formatTimeOfDay(instant, { timeZone: "UTC", seconds: false }, "en")).toBe("16:42");
+  });
+
+  it("returns a dash for missing values", () => {
+    expect(formatTimeOfDay(null, {}, "en")).toBe(MISSING);
+  });
+});
+
+describe("formatZonedDateTime", () => {
+  it("formats the weekday, date and time in the zone", () => {
+    const text = formatZonedDateTime("2025-08-29T16:00:00Z", "Europe/Paris", {}, "en");
+    expect(text).toMatch(/Fri/);
+    expect(text).toMatch(/Aug 29, 2025/);
+    expect(text).toMatch(/18:00/);
+  });
+
+  it("can leave out the time", () => {
+    expect(formatZonedDateTime("2025-08-29T23:30:00Z", "UTC", { time: false }, "en")).toBe(
+      "Fri, Aug 29, 2025",
+    );
+  });
+
+  it("returns a dash for missing or invalid input", () => {
+    expect(formatZonedDateTime(null, "UTC", {}, "en")).toBe(MISSING);
+    expect(formatZonedDateTime("nope", "UTC", {}, "en")).toBe(MISSING);
+  });
+});
+
+describe("formatClockTime", () => {
+  it.each([
+    [0, "00:00:00"],
+    [67_290, "18:41:30"],
+    [86_400 + 3_661, "01:01:01"],
+    [-60, "23:59:00"],
+  ])("%d s → %s", (seconds, expected) => {
+    expect(formatClockTime(seconds, "en")).toBe(expected);
+  });
+
+  it("returns a dash for missing values", () => {
+    expect(formatClockTime(null, "en")).toBe(MISSING);
   });
 });
