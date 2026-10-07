@@ -68,6 +68,16 @@ describe("races list", () => {
   it("filters by year and loads more pages", async () => {
     const { user, state } = renderApp("/races?year=2025");
     expect(await screen.findByText("12+ events")).toBeInTheDocument();
+    // Years come from the API, newest first, with their event counts.
+    const year = screen.getByLabelText("Year");
+    await waitFor(() => {
+      expect(
+        within(year)
+          .getAllByRole("option")
+          .map((o) => o.textContent),
+      ).toEqual(["All years", "2026 (2)", "2025 (17)", "2024 (6)"]);
+    });
+    expect(year).toHaveValue("2025");
     await user.click(screen.getByRole("button", { name: "Load more events" }));
     await waitFor(() => {
       expect(screen.queryByRole("button", { name: "Load more events" })).not.toBeInTheDocument();
@@ -75,6 +85,16 @@ describe("races list", () => {
     expect(state.calls.filter((c) => c.path === "/api/events").at(-1)?.search).toMatch(
       /year=2025.*cursor=12|cursor=12.*year=2025/,
     );
+  });
+
+  it("dates races in their own zone and flags unreliable splits", async () => {
+    renderApp("/races?q=mont-blanc&year=2025");
+    const ccc = await screen.findByRole("link", { name: "Open CCC" });
+    expect(ccc).toHaveTextContent("Splits may be unreliable");
+    expect(ccc).toHaveAccessibleDescription(/don't add up/);
+    const utmb = screen.getByRole("link", { name: "Open UTMB" });
+    expect(utmb).not.toHaveTextContent("Splits may be unreliable");
+    expect(utmb).toHaveTextContent("Fri, Aug 29, 2025");
   });
 
   it("shows an empty state with a way out", async () => {
@@ -235,7 +255,9 @@ describe("objective", () => {
     await user.type(await screen.findByLabelText("Target finish time"), "35:00");
     await user.click(screen.getByRole("button", { name: "Get splits" }));
 
-    expect(await screen.findByText(/Closest finisher: .+ in 3[45]:\d\d:\d\d/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Scaled from .+'s splits \(#\d+, finished in 3[45]:\d\d:\d\d\)/),
+    ).toBeInTheDocument();
     expect(location().search).toMatchObject({ tab: "objective", goal: 126_000 });
     expect(state.calls).toContainEqual(
       expect.objectContaining({
@@ -246,7 +268,14 @@ describe("objective", () => {
     );
     const table = screen.getByRole("table", { name: "Target splits for 35:00:00" });
     const courmayeur = within(table).getByRole("rowheader", { name: "Courmayeur" }).closest("tr")!;
-    expect(within(courmayeur).getAllByRole("cell")).toHaveLength(8);
+    const cells = within(courmayeur).getAllByRole("cell");
+    expect(cells).toHaveLength(8);
+    // Target pace and normalised pace are derived from the scaled target.
+    expect(cells[4]).toHaveTextContent(/^\d+:\d\d$/);
+    expect(cells[5]).toHaveTextContent(/^\d+:\d\d$/);
+    // The target ends exactly at the requested time.
+    const finish = within(table).getAllByRole("row").at(-1)!;
+    expect(within(finish).getAllByRole("cell")[2]).toHaveTextContent("35:00:00");
     expect(screen.getByRole("button", { name: "Export CSV" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Print pace card" })).toBeInTheDocument();
   });

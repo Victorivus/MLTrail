@@ -2,37 +2,45 @@
 import type { ControlPointOut, ObjectiveOut, RaceDetail } from "@/lib/api/schema";
 import { formatDuration, formatPaceClock, formatTimeOfDay } from "@/lib/format";
 
+import { courseGeometry, legPace } from "../lib/splits";
 import { raceStartMs, raceTimeZone } from "../lib/time";
 
 export interface PlanRow {
   point: ControlPointOut;
+  /** Target elapsed time: the reference runner's split scaled to the requested finish. */
   elapsed: number;
-  /** Epoch ms at the target pace, or null without a start time. */
+  /** Epoch ms at the target, or null without a start time. */
   clock: number | null;
+  /** Target pace on the leg into this point (s/km) and per effort-km. */
   pace: number | null;
   normalised: number | null;
   meanElapsed: number;
   meanPace: number | null;
 }
 
+/**
+ * Joins the objective with the course. Times of day and paces are derived
+ * from the target (not the reference runner's raw splits), so the whole row
+ * describes the same plan; legs run between the points the plan includes.
+ */
 export function planRows(race: RaceDetail, plan: ObjectiveOut): PlanRow[] {
   const byId = new Map(race.control_points.map((point) => [point.id, point]));
   const start = raceStartMs(race);
-  return plan.control_points.flatMap((cp) => {
+  const joined = plan.control_points.flatMap((cp) => {
     const point = byId.get(cp.control_point_id);
-    if (!point) return [];
-    return [
-      {
-        point,
-        elapsed: cp.elapsed_seconds,
-        clock: start === null ? null : start + cp.elapsed_seconds * 1000,
-        pace: cp.pace_seconds_per_km,
-        normalised: cp.normalised_pace,
-        meanElapsed: cp.mean_elapsed_seconds,
-        meanPace: cp.mean_pace_seconds_per_km,
-      },
-    ];
+    return point ? [{ cp, point }] : [];
   });
+  const geometry = courseGeometry(joined.map(({ point }) => point));
+  const targets = joined.map(({ cp }) => [cp.target_elapsed_seconds]);
+  return joined.map(({ cp, point }, k) => ({
+    point,
+    elapsed: cp.target_elapsed_seconds,
+    clock: start === null ? null : start + cp.target_elapsed_seconds * 1000,
+    pace: legPace(targets, geometry, 0, k, { normalised: false }),
+    normalised: legPace(targets, geometry, 0, k, { normalised: true }),
+    meanElapsed: cp.mean_elapsed_seconds,
+    meanPace: cp.mean_pace_seconds_per_km,
+  }));
 }
 
 function csvCell(value: string): string {

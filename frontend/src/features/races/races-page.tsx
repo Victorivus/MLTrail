@@ -7,6 +7,7 @@ import {
   MountainIcon,
   SearchIcon,
   SearchXIcon,
+  TriangleAlertIcon,
   UsersIcon,
   XIcon,
 } from "lucide-react";
@@ -28,19 +29,12 @@ import { formatCount, formatDistance, formatElevation, formatZonedDateTime } fro
 import { useDocumentTitle } from "@/lib/use-document-title";
 import { cn } from "@/lib/utils";
 
-import { eventQueryOptions, useEvent, useEvents } from "./api";
+import { eventQueryOptions, useEvent, useEventYears, useEvents } from "./api";
 import { NativeSelect } from "./components/controls";
 import { useUrlText } from "./hooks";
 import { countryName } from "./lib/country";
 
 const route = getRouteApi("/_app/races/");
-
-const FIRST_YEAR = 2012;
-
-function yearOptions(): number[] {
-  const current = new Date().getFullYear();
-  return Array.from({ length: current - FIRST_YEAR + 2 }, (_, i) => current + 1 - i);
-}
 
 export function RacesPage() {
   const { t } = useTranslation("races");
@@ -55,6 +49,11 @@ export function RacesPage() {
   const [text, setText] = useUrlText(search.q, commitQuery, 300);
 
   const events = useEvents(search.q ?? "", search.year);
+  const years = useEventYears();
+  const yearItems = years.data ?? [];
+  // A year from the URL stays selectable even if it has no events (yet).
+  const yearMissing =
+    search.year !== undefined && !yearItems.some((item) => item.year === search.year);
   const items = events.data?.pages.flatMap((page) => page.items) ?? [];
   const filtered = Boolean(search.q ?? search.year);
   const searchId = useId();
@@ -121,9 +120,10 @@ export function RacesPage() {
             className="[&_select]:h-10"
           >
             <option value="">{t("list.allYears")}</option>
-            {yearOptions().map((year) => (
-              <option key={year} value={year}>
-                {year}
+            {yearMissing ? <option value={search.year}>{search.year}</option> : null}
+            {yearItems.map((item) => (
+              <option key={item.year} value={item.year}>
+                {t("list.yearOption", { year: item.year, count: item.events })}
               </option>
             ))}
           </NativeSelect>
@@ -304,12 +304,15 @@ function EventRaces({ eventId, eventName }: { eventId: number; eventName: string
 
 function RaceTile({ race }: { race: RaceSummary }) {
   const { t } = useTranslation("races");
+  const hintId = useId();
+  const unreliable = race.is_coherent === false;
   return (
     <Link
       to="/races/$raceId"
       params={{ raceId: String(race.id) }}
       preload="intent"
       aria-label={t("list.openRace", { race: race.name })}
+      aria-describedby={unreliable ? hintId : undefined}
       className="group flex h-full flex-col gap-3 rounded-lg border bg-card p-4 shadow-xs transition-[border-color,box-shadow] hover:border-primary/40 hover:shadow-sm"
     >
       <span className="flex items-start justify-between gap-3">
@@ -328,10 +331,21 @@ function RaceTile({ race }: { race: RaceSummary }) {
         {race.start_at ? (
           <span className="inline-flex items-center gap-1">
             <CalendarIcon className="size-3.5" aria-hidden />
-            {formatZonedDateTime(race.start_at, "UTC", { time: false })}
+            {formatZonedDateTime(race.start_at, race.time_zone ?? "UTC", { time: false })}
           </span>
         ) : null}
       </span>
+      {unreliable ? (
+        <span className="flex">
+          <Badge variant="accent" title={t("list.unreliableHint")}>
+            <TriangleAlertIcon aria-hidden />
+            {t("list.unreliable")}
+          </Badge>
+          <span id={hintId} className="sr-only">
+            {t("list.unreliable")}. {t("list.unreliableHint")}
+          </span>
+        </span>
+      ) : null}
       <span className="mt-auto">
         {race.runners > 0 ? (
           <span className="num inline-flex items-center gap-1.5 text-[0.8125rem]">

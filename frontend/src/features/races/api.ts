@@ -21,6 +21,7 @@ export const EVENTS_PAGE_SIZE = 12;
 export const raceKeys = {
   all: ["races"] as const,
   events: (q: string, year: number | undefined) => ["races", "events", { q, year }] as const,
+  years: ["races", "years"] as const,
   event: (eventId: number) => ["races", "event", eventId] as const,
   race: (raceId: number) => ["races", "race", raceId] as const,
   results: (raceId: number) => ["races", "race", raceId, "results"] as const,
@@ -73,6 +74,16 @@ export function eventQueryOptions(api: ApiClient, eventId: number) {
         api.GET("/api/events/{event_id}", { params: { path: { event_id: eventId } }, signal }),
       ),
     staleTime: 5 * 60_000,
+  });
+}
+
+/** Years that have events, newest first, with how many events each. */
+export function useEventYears() {
+  const api = useApi();
+  return useQuery({
+    queryKey: raceKeys.years,
+    queryFn: async ({ signal }) => (await unwrap(api.GET("/api/events/years", { signal }))).items,
+    staleTime: 10 * 60_000,
   });
 }
 

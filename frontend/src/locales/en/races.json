@@ -25,7 +25,10 @@
     "noRaces": "This event has no races yet.",
     "runners": "{{runners}} runners · {{finishers}} finishers",
     "noResults": "No results yet",
-    "openRace": "Open {{race}}"
+    "openRace": "Open {{race}}",
+    "yearOption": "{{year}} ({{count}})",
+    "unreliable": "Splits may be unreliable",
+    "unreliableHint": "Some passage times in this race don't add up, so splits, paces and charts may be off."
   },
   "race": {
     "breadcrumb": "Races",
@@ -40,7 +43,7 @@
     "points": "Control points",
     "field": "Field",
     "fieldValue": "{{runners}} runners · {{finishers}} finishers",
-    "incoherent": "Some split times in this race don't add up; treat the table with care.",
+    "incoherent": "Splits may be unreliable: some passage times in this race don't add up, so treat splits, paces and charts with care.",
     "tabsLabel": "Race views",
     "tabs": {
       "results": "Results",
@@ -169,7 +172,7 @@
   },
   "objective": {
     "title": "Pace for a finish time",
-    "description": "Enter the time you're aiming for. We find the finisher closest to it and show their splits, next to the average of the finishers around them.",
+    "description": "Enter the time you're aiming for. We take the splits of the finisher closest to it, scale them to end exactly at your time, and show the average of the finishers around them for comparison.",
     "finishLabel": "Target finish time",
     "finishHint": "Hours, minutes and seconds, e.g. 32:30:00. Finishers took {{fastest}} to {{slowest}}.",
     "finishHintNoField": "Hours, minutes and seconds, e.g. 32:30:00.",
@@ -180,9 +183,9 @@
       "format": "Use hours:minutes:seconds, e.g. 32:30:00",
       "range": "Enter a time between 0:00:01 and 336:00:00"
     },
-    "reference": "Closest finisher: {{name}} (#{{position}}) in {{time}}",
-    "referenceNoPosition": "Closest finisher: {{name}} in {{time}}",
-    "neighbours": "Average of {{count}} finishers around them",
+    "reference": "Scaled from {{name}}'s splits (#{{position}}, finished in {{time}})",
+    "referenceNoPosition": "Scaled from {{name}}'s splits (finished in {{time}})",
+    "neighbours": "Compared with the average of {{count}} finishers around them",
     "tableCaption": "Target splits for {{time}}",
     "point": "Control point",
     "km": "km",
