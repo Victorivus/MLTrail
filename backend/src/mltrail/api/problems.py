@@ -19,6 +19,7 @@ def problem(
     detail: str | None = None,
     *,
     headers: dict[str, str] | None = None,
+    fields: dict[str, Any] | None = None,
     **extra: Any,
 ) -> JSONResponse:
     body: dict[str, Any] = {
@@ -31,6 +32,7 @@ def problem(
     request_id = structlog.contextvars.get_contextvars().get("request_id")
     if request_id is not None:
         body["request_id"] = request_id
+    body.update(fields or {})
     body.update(extra)
     return JSONResponse(
         body, status_code=status, headers=headers, media_type="application/problem+json"
@@ -50,8 +52,14 @@ async def _validation_error(_: Request, exc: RequestValidationError) -> JSONResp
     return problem(422, "The request is invalid.", errors=errors)
 
 
+PROBLEM_TYPE_BASE = "https://mltrail.app/problems/"
+
+
 async def _domain_error(_: Request, exc: DomainError) -> JSONResponse:
-    return problem(exc.status, str(exc))
+    fields = dict(exc.extra)
+    if exc.type is not None:
+        fields["type"] = PROBLEM_TYPE_BASE + exc.type
+    return problem(exc.status, str(exc), fields=fields)
 
 
 async def _unhandled_error(_: Request, exc: Exception) -> JSONResponse:

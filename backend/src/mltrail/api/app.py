@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI
 
-from mltrail.api import admin, auth, catalog, health, invites
+from mltrail.api import admin, auth, catalog, courses, health, invites, me, predictions
 from mltrail.api.deps import check_origin
 from mltrail.api.middleware import request_context
 from mltrail.api.problems import install_problem_handlers
@@ -11,6 +11,7 @@ from mltrail.core.logging import configure_logging
 from mltrail.core.settings import Environment, Settings
 from mltrail.db.engine import make_engine
 from mltrail.db.session import make_session_factory
+from mltrail.terrain.tiles import TileCache
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -36,9 +37,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = settings
     app.state.engine = engine
     app.state.session_factory = make_session_factory(engine)
+    app.state.tiles = TileCache(settings.dem_cache_dir)
 
     install_problem_handlers(app)
     app.middleware("http")(request_context)
-    for module in (health, auth, invites, admin, catalog):
+    for module in (health, auth, invites, admin, catalog, me, courses, predictions):
         app.include_router(module.router, prefix="/api")
     return app

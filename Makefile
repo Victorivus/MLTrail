@@ -1,7 +1,7 @@
 COMPOSE := docker compose --env-file deploy/dev.env -f deploy/compose.yaml -f deploy/compose.dev.yaml
 TEST_DATABASE_URL := postgresql://mltrail:mltrail@127.0.0.1:5432/mltrail_test
 
-.PHONY: dev db down test lint format user
+.PHONY: dev db down test lint format user import-legacy
 
 dev: ## Postgres + API with hot reload on http://127.0.0.1:8000
 	$(COMPOSE) up --build
@@ -12,6 +12,13 @@ db: ## Only Postgres, in the background (enough for `make test`)
 user: ## Create an account in the dev stack: make user NAME=ana EMAIL=ana@example.com [ADMIN=1]
 	$(COMPOSE) exec api mltrail create-user $(NAME) $(EMAIL) $(if $(ADMIN),--admin)
 
+LEGACY_DB ?= $(HOME)/Documents/Personal/Software/MLTrail/data/events.db
+
+import-legacy: db ## Load the legacy SQLite data into the dev database (replaces it; ~10 min)
+	cd backend && MLTRAIL_DATABASE_URL=postgresql://mltrail:mltrail@127.0.0.1:5432/mltrail \
+		MLTRAIL_SESSION_SECRET=unused-by-the-import-but-required-32b \
+		uv run mltrail import-sqlite "$(LEGACY_DB)" --replace $(if $(ADMINS),--admin $(ADMINS))
+
 down:
 	$(COMPOSE) down
 
@@ -19,7 +26,7 @@ test: db
 	cd backend && MLTRAIL_TEST_DATABASE_URL=$(TEST_DATABASE_URL) uv run pytest
 
 lint:
-	cd backend && uv run ruff check && uv run ruff format --check && uv run mypy src tests
+	cd backend && uv run ruff check && uv run ruff format --check && uv run mypy src tests && uv run lint-imports
 
 format:
 	cd backend && uv run ruff check --fix && uv run ruff format

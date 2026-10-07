@@ -257,11 +257,21 @@ class UserResult(Base):
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class DemStatus(enum.StrEnum):
+    PENDING = "pending"  # waiting for the worker to fetch terrain tiles
+    READY = "ready"
+    UNAVAILABLE = "unavailable"  # too little DEM coverage: the GPX elevation is used
+
+
 class Course(Base):
     """An uploaded GPX course with its saved segmentation."""
 
     __tablename__ = "courses"
-    __table_args__ = (UniqueConstraint("user_id", "source_sha256"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "source_sha256"),
+        # The DEM queue: the worker claims the oldest pending course.
+        Index("courses_dem_pending", "created_at", postgresql_where=text("dem_status = 'pending'")),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID, primary_key=True, server_default=func.gen_random_uuid()
@@ -275,6 +285,7 @@ class Course(Base):
         JSONB, server_default=text("'[]'::jsonb")
     )
     dem_coverage: Mapped[float | None] = mapped_column(REAL)
+    dem_status: Mapped[str] = mapped_column(Text, server_default=DemStatus.PENDING.value)
     boundaries_km: Mapped[list[float]] = mapped_column(ARRAY(REAL), server_default=text("'{}'"))
     elevation_source: Mapped[str] = mapped_column(Text, server_default="dem")
     smoothing_m: Mapped[float] = mapped_column(REAL, server_default=text("3"))

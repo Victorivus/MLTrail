@@ -1,4 +1,5 @@
 from enum import StrEnum
+from pathlib import Path
 from typing import Literal
 
 from pydantic import Field, PostgresDsn, SecretStr
@@ -28,6 +29,8 @@ class Settings(BaseSettings):
     session_secret: SecretStr = Field(min_length=32)
     # Secure cookies need HTTPS. Only plain-http local development turns this off.
     cookie_secure: bool = True
+    # Terrain tiles (~26 MB each) are downloaded once and kept here.
+    dem_cache_dir: Path = Path("/var/cache/mltrail/dem")
 
     @property
     def session_cookie(self) -> str:

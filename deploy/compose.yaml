@@ -36,10 +36,31 @@ services:
   api:
     image: mltrail-backend
     environment: *backend-env
+    volumes:
+      - dem:/var/cache/mltrail/dem
     depends_on:
       migrate:
         condition: service_completed_successfully
     restart: unless-stopped
 
+  # Trains models (and later runs ingestion), so that work never runs inside a request.
+  worker:
+    image: mltrail-backend
+    command: ["mltrail", "worker"]
+    environment: *backend-env
+    volumes:
+      - dem:/var/cache/mltrail/dem
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Training is the CPU peak: keep cores for the API and database.
+    cpus: ${MLTRAIL_WORKER_CPUS:-2}
+    healthcheck:
+      disable: true
+    stop_grace_period: 30s
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  # Terrain tiles: re-downloadable, so not backed up (see docs/refactor/08-operations.md).
+  dem:

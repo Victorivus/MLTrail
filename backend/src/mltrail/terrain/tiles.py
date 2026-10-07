@@ -63,11 +63,25 @@ class TileCache:
             self._tiles[name] = self._load(name)
         return self._tiles[name]
 
+    def is_cached(self, name: str) -> bool:
+        """Whether get_tile(name) can answer without the network."""
+        tile_origin(name)  # validates the name before it reaches a path
+        return (self.cache_dir / f"{name}.hgt").exists() or self._missing_marker(name).exists()
+
+    def _missing_marker(self, name: str) -> Path:
+        # Remembers tiles the bucket doesn't have (open ocean), so they aren't retried.
+        return self.cache_dir / f"{name}.missing"
+
     def _load(self, name: str) -> Grid | None:
         url = tile_url(name)
         path = self.cache_dir / f"{name}.hgt"
-        if not path.exists() and not self._download(url, path):
-            return None
+        if not path.exists():
+            if self._missing_marker(name).exists():
+                return None
+            if not self._download(url, path):
+                self.cache_dir.mkdir(parents=True, exist_ok=True)
+                self._missing_marker(name).touch()
+                return None
         return square_grid(np.memmap(path, dtype=">i2", mode="r"))
 
     def _download(self, url: str, path: Path) -> bool:

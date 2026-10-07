@@ -14,11 +14,25 @@ Streamlit app until cutover.
 Requirements: Docker, [uv](https://docs.astral.sh/uv/) and `make`.
 
 ```
-make dev    # Postgres + API with hot reload on http://127.0.0.1:8000 (docs at /api/docs)
+make dev    # Postgres + API (hot reload) + training worker; API on http://127.0.0.1:8000
 make test   # starts Postgres if needed, then runs the backend tests
-make lint   # ruff + mypy --strict
-make down   # stop the stack (data is kept in a Docker volume)
+make lint   # ruff + mypy --strict + import-linter
+make down   # stop the stack (data is kept in Docker volumes)
 ```
+
+First run, with real data:
+
+```
+make db
+make import-legacy ADMINS=vic          # copies data/events.db into Postgres (~10 min, read-only)
+make dev
+make user NAME=ana EMAIL=ana@example.com [ADMIN=1]   # or use an imported account
+```
+
+`make import-legacy` reads the legacy SQLite database (`LEGACY_DB=…` to point
+elsewhere), validates the copy and only commits if it matches. Imported users
+keep their passwords. The `worker` service trains models and fetches terrain
+tiles for uploaded GPX courses, so neither ever runs inside a web request.
 
 # Installation
 

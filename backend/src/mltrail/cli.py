@@ -78,6 +78,24 @@ def import_legacy(args: argparse.Namespace) -> None:
     print(f"Imported in {time.monotonic() - started:.0f} s.")
 
 
+def worker(args: argparse.Namespace) -> None:
+    from mltrail.core.logging import configure_logging
+    from mltrail.jobs.worker import default_n_jobs, run_forever
+    from mltrail.terrain.tiles import TileCache
+
+    settings = Settings()
+    configure_logging(settings.log_level, json=settings.log_json)
+    engine = make_engine(settings)
+    try:
+        run_forever(
+            make_session_factory(engine),
+            n_jobs=args.n_jobs or default_n_jobs(),
+            tiles=TileCache(settings.dem_cache_dir),
+        )
+    finally:
+        engine.dispose()
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="mltrail")
     commands = parser.add_subparsers(required=True)
@@ -100,5 +118,10 @@ def main(argv: list[str] | None = None) -> None:
         "--admin", nargs="+", default=[], metavar="USERNAME", help="Give these users admin."
     )
     legacy.set_defaults(handler=import_legacy)
+    work = commands.add_parser("worker", help="Run the training worker until stopped.")
+    work.add_argument(
+        "--n-jobs", type=int, default=None, help="Cores for training (default: all but two)."
+    )
+    work.set_defaults(handler=worker)
     args = parser.parse_args(argv)
     args.handler(args)

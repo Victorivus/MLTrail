@@ -19,7 +19,9 @@ COPY alembic.ini ./
 COPY src ./src
 RUN uv sync --locked --no-dev
 
-RUN useradd --system --uid 10001 mltrail
+RUN useradd --system --uid 10001 mltrail \
+    # A named volume mounted here inherits this ownership the first time.
+    && mkdir -p /var/cache/mltrail/dem && chown -R mltrail /var/cache/mltrail
 USER mltrail
 
 EXPOSE 8000

@@ -231,46 +231,48 @@ JOIN users ON users.id = u.user_id::bigint
 # seq at the segment's end), plus a whole-race row (seq 0) for runners who reached the
 # farthest control point. Descent keeps the legacy negative sign.
 SEGMENT_FEATURES_SQL = """
-WITH race_totals AS (
-  SELECT race_id,
-         max(distance_km) AS dist_total,
-         max(elevation_gain_m) AS pos_total,
-         -max(elevation_loss_m) AS neg_total
-  FROM control_points GROUP BY race_id
+WITH course AS (
+  -- Race totals as window columns, not a join: a join on a materialized CTE loses its
+  -- statistics and Postgres picks a nested loop over 15 M rows.
+  SELECT id, race_id, seq, distance_km,
+         elevation_gain_m AS pos_cumul, -elevation_loss_m AS neg_cumul,
+         max(distance_km) OVER r AS dist_total,
+         max(elevation_gain_m) OVER r AS pos_total,
+         -max(elevation_loss_m) OVER r AS neg_total
+  FROM control_points
+  {race_filter}
+  WINDOW r AS (PARTITION BY race_id)
 ),
-points AS (
-  SELECT tp.result_id, cp.race_id, cp.seq, cp.distance_km,
-         cp.elevation_gain_m AS pos_cumul, -cp.elevation_loss_m AS neg_cumul,
-         tp.elapsed_seconds,
-         lag(cp.distance_km, 1, 0) OVER w AS prev_dist,
-         lag(cp.elevation_gain_m, 1, 0) OVER w AS prev_pos,
-         lag(-cp.elevation_loss_m, 1, 0) OVER w AS prev_neg,
+points AS MATERIALIZED (
+  SELECT tp.result_id, c.seq, c.distance_km, c.pos_cumul, c.neg_cumul,
+         c.dist_total, c.pos_total, c.neg_total, tp.elapsed_seconds,
+         lag(c.distance_km, 1, 0) OVER w AS prev_dist,
+         lag(c.pos_cumul, 1, 0) OVER w AS prev_pos,
+         lag(c.neg_cumul, 1, 0) OVER w AS prev_neg,
          lag(tp.elapsed_seconds, 1, 0) OVER w AS prev_seconds
   FROM timing_points tp
-  JOIN control_points cp ON cp.id = tp.control_point_id
-  {race_filter}
-  WINDOW w AS (PARTITION BY tp.result_id ORDER BY cp.seq)
+  JOIN course c ON c.id = tp.control_point_id
+  WINDOW w AS (PARTITION BY tp.result_id ORDER BY c.seq)
 ),
 segments AS (
-  SELECT p.result_id, p.seq::smallint AS seq,
-         t.dist_total, t.pos_total, t.neg_total,
-         p.distance_km - p.prev_dist AS dist_segment, p.distance_km AS dist_cumul,
-         p.pos_cumul - p.prev_pos AS pos_segment, p.pos_cumul,
-         p.neg_cumul - p.prev_neg AS neg_segment, p.neg_cumul,
-         p.elapsed_seconds - p.prev_seconds AS segment_seconds
-  FROM points p JOIN race_totals t USING (race_id)
-  WHERE p.distance_km IS NOT NULL AND p.pos_cumul IS NOT NULL AND p.neg_cumul IS NOT NULL
+  SELECT result_id, seq::smallint AS seq, dist_total, pos_total, neg_total,
+         distance_km - prev_dist AS dist_segment, distance_km AS dist_cumul,
+         pos_cumul - prev_pos AS pos_segment, pos_cumul,
+         neg_cumul - prev_neg AS neg_segment, neg_cumul,
+         elapsed_seconds - prev_seconds AS segment_seconds
+  FROM points
+  WHERE distance_km IS NOT NULL AND pos_cumul IS NOT NULL AND neg_cumul IS NOT NULL
 ),
 -- The legacy whole-race time is the runner's latest passage anywhere on the course.
 totals AS (
-  SELECT p.result_id, 0::smallint AS seq, t.dist_total, t.pos_total, t.neg_total,
-         t.dist_total AS dist_segment, t.dist_total AS dist_cumul,
-         t.pos_total AS pos_segment, t.pos_total AS pos_cumul,
-         t.neg_total AS neg_segment, t.neg_total AS neg_cumul,
-         max(p.elapsed_seconds) AS segment_seconds
-  FROM points p JOIN race_totals t USING (race_id)
-  GROUP BY p.result_id, t.dist_total, t.pos_total, t.neg_total
-  HAVING bool_or(p.distance_km = t.dist_total)
+  SELECT result_id, 0::smallint AS seq, dist_total, pos_total, neg_total,
+         dist_total AS dist_segment, dist_total AS dist_cumul,
+         pos_total AS pos_segment, pos_total AS pos_cumul,
+         neg_total AS neg_segment, neg_total AS neg_cumul,
+         max(elapsed_seconds) AS segment_seconds
+  FROM points
+  GROUP BY result_id, dist_total, pos_total, neg_total
+  HAVING bool_or(distance_km = dist_total)
 )
 INSERT INTO segment_features (result_id, seq, dist_total, elevation_pos_total,
   elevation_neg_total, dist_segment, dist_cumul, elevation_pos_segment, elevation_pos_cumul,
@@ -450,7 +452,7 @@ def rebuild_segment_features(conn: Connection, race_ids: Iterable[int] | None = 
         {"ids": ids},
     )
     conn.execute(
-        text(SEGMENT_FEATURES_SQL.format(race_filter="WHERE cp.race_id = ANY(:ids)")),
+        text(SEGMENT_FEATURES_SQL.format(race_filter="WHERE race_id = ANY(:ids)")),
         {"ids": ids},
     )
     conn.execute(text(COHERENCE_SQL + " AND r.id = ANY(:ids)"), {"ids": ids})
