@@ -73,34 +73,31 @@ export function InviteForm({
     show(errors);
     if (errors.username || errors.password || errors.confirm) return;
 
-    accept.mutate(
-      { username, password },
-      {
-        onSuccess: () => {
-          void onSuccess();
-        },
-        onError: (error) => {
-          if (!isApiError(error) || error.isNetworkError) {
-            setFormError({ message: t("common:states.error.network"), invalidToken: false });
-          } else if (error.status === 404) {
-            setFormError({ message: t("auth:invite.errors.invalidToken"), invalidToken: true });
-          } else if (error.status === 409) {
-            show({ username: t("auth:invite.errors.usernameTaken") });
-          } else if (error.status === 422 && Object.keys(error.fieldErrors).length > 0) {
-            show({
-              username: error.fieldErrors.username,
-              password: error.fieldErrors.password,
-            });
-          } else {
-            setFormError({
-              message:
-                error.status >= 500
-                  ? t("common:states.error.server")
-                  : (error.detail ?? t("common:states.error.generic")),
-              invalidToken: false,
-            });
-          }
-        },
+    // mutateAsync: per-call callbacks are dropped if the form remounts mid-request, and
+    // starting the session resets the query cache (see login-form.tsx).
+    accept.mutateAsync({ username, password }).then(
+      () => onSuccess(),
+      (error: unknown) => {
+        if (!isApiError(error) || error.isNetworkError) {
+          setFormError({ message: t("common:states.error.network"), invalidToken: false });
+        } else if (error.status === 404) {
+          setFormError({ message: t("auth:invite.errors.invalidToken"), invalidToken: true });
+        } else if (error.status === 409) {
+          show({ username: t("auth:invite.errors.usernameTaken") });
+        } else if (error.status === 422 && Object.keys(error.fieldErrors).length > 0) {
+          show({
+            username: error.fieldErrors.username,
+            password: error.fieldErrors.password,
+          });
+        } else {
+          setFormError({
+            message:
+              error.status >= 500
+                ? t("common:states.error.server")
+                : (error.detail ?? t("common:states.error.generic")),
+            invalidToken: false,
+          });
+        }
       },
     );
   }

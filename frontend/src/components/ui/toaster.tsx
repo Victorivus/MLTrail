@@ -33,9 +33,10 @@ export function Toaster() {
           const variant = item.variant ?? "default";
           const Icon = icons[variant];
           return (
+            // No role="status" here: it would replace the list item role, and the list is
+            // already a polite live region.
             <li
               key={item.id}
-              role="status"
               className={cn(
                 "pointer-events-auto grid grid-cols-[auto_1fr_auto] items-start gap-3 rounded-xl border bg-popover p-4 text-popover-foreground shadow-lg shadow-black/10",
                 "animate-in duration-200 fade-in-0 slide-in-from-bottom-2 motion-reduce:animate-none",

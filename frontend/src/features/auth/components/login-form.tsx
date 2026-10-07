@@ -48,17 +48,15 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void | Promise<void>
     if (errors.username) return usernameRef.current?.focus();
     if (errors.password) return passwordRef.current?.focus();
 
-    login.mutate(
-      { username, password, remember_me: data.get("remember_me") === "on" },
-      {
-        onSuccess: () => {
-          void onSuccess();
-        },
-        onError: (error) => {
-          if (isApiError(error) && error.status === 429) {
-            setRateLimit({ seconds: error.retryAfterSeconds ?? 0 });
-          }
-        },
+    // mutateAsync, not mutate's per-call callbacks: those are dropped if this form remounts
+    // while the request is in flight (starting the session resets the query cache), which
+    // left a signed-in user stuck on the login page.
+    login.mutateAsync({ username, password, remember_me: data.get("remember_me") === "on" }).then(
+      () => onSuccess(),
+      (error: unknown) => {
+        if (isApiError(error) && error.status === 429) {
+          setRateLimit({ seconds: error.retryAfterSeconds ?? 0 });
+        }
       },
     );
   }
