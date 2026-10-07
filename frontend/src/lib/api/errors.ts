@@ -18,6 +18,8 @@ export interface ApiErrorInit {
   requestId?: string | undefined;
   fieldErrors?: FieldErrors | undefined;
   retryAfterSeconds?: number | undefined;
+  /** Problem members beyond the standard ones (e.g. `model_id` on a 409). */
+  extra?: Record<string, unknown> | undefined;
   cause?: unknown;
 }
 
@@ -31,6 +33,8 @@ export class ApiError extends Error {
   readonly fieldErrors: FieldErrors;
   /** From the Retry-After header, in seconds (429 and 503). */
   readonly retryAfterSeconds: number | undefined;
+  /** Problem members beyond the standard ones, e.g. the in-flight `model_id` of a 409. */
+  readonly extra: Readonly<Record<string, unknown>>;
 
   constructor(init: ApiErrorInit) {
     super(init.detail ?? init.title, { cause: init.cause });
@@ -42,6 +46,7 @@ export class ApiError extends Error {
     this.requestId = init.requestId;
     this.fieldErrors = init.fieldErrors ?? {};
     this.retryAfterSeconds = init.retryAfterSeconds;
+    this.extra = init.extra ?? {};
   }
 
   get isNetworkError(): boolean {
@@ -52,6 +57,17 @@ export class ApiError extends Error {
 export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
+
+/** Members every problem may carry; anything else is kept in `ApiError.extra`. */
+const STANDARD_MEMBERS = new Set([
+  "type",
+  "title",
+  "status",
+  "detail",
+  "instance",
+  "request_id",
+  "errors",
+]);
 
 const LOCATION_PREFIXES = new Set(["body", "query", "path", "header", "cookie"]);
 
@@ -100,6 +116,9 @@ export function apiErrorFromResponse(response: Response, body: unknown): ApiErro
     requestId: str("request_id") ?? response.headers.get(REQUEST_ID_HEADER) ?? undefined,
     fieldErrors: parseFieldErrors(problem.errors),
     retryAfterSeconds: parseRetryAfter(response.headers.get("Retry-After")),
+    extra: Object.fromEntries(
+      Object.entries(problem).filter(([key]) => !STANDARD_MEMBERS.has(key)),
+    ),
   });
 }
 

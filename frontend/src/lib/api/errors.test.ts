@@ -32,6 +32,18 @@ describe("apiErrorFromResponse", () => {
     });
   });
 
+  it("keeps non-standard problem members in extra", () => {
+    const error = apiErrorFromResponse(response(409), {
+      type: "https://mltrail.app/problems/training-in-flight",
+      title: "A training is already queued or running.",
+      status: 409,
+      model_id: "6f1c2a52-8d0b-4c1e-9a43-2f7d1e0b9c41",
+    });
+    expect(error.type).toBe("https://mltrail.app/problems/training-in-flight");
+    expect(error.extra).toEqual({ model_id: "6f1c2a52-8d0b-4c1e-9a43-2f7d1e0b9c41" });
+    expect(apiErrorFromResponse(response(500), "not json").extra).toEqual({});
+  });
+
   it("falls back to the X-Request-ID header and the status text", () => {
     const error = apiErrorFromResponse(
       new Response(null, {
