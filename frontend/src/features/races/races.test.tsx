@@ -167,8 +167,9 @@ describe("race results table", () => {
   });
 
   it("highlights and pins the user's own result", async () => {
-    claims(mockClaimedResults());
     const { user, location } = renderApp("/races/42");
+    // After renderApp: its default handlers would otherwise take precedence.
+    claims(mockClaimedResults());
     const table = await resultsTable();
     await user.click(await screen.findByRole("button", { name: "Pin my result" }));
     expect(location().search).toMatchObject({ pin: true });
@@ -181,9 +182,7 @@ describe("race results table", () => {
     const { user, location } = renderApp("/races/42");
     await resultsTable();
     const box = screen.getByRole("checkbox", { name: "Compare COSTA Óscar on the charts" });
-    console.log("DBG", box.outerHTML);
     await user.click(box);
-    console.log("DBG2", (box as HTMLInputElement).checked, JSON.stringify(location().search));
     await waitFor(() => {
       expect(location().search).toMatchObject({ sel: [420001] });
     });

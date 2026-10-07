@@ -1043,6 +1043,7 @@ export function mockClaimedResults(): MyResult[] {
       result_id: r.id[index]!,
       race_id: SHOWCASE_RACE_ID,
       race_name: def.name,
+      race_start_at: def.startAt,
       event: {
         id: event.id,
         code: event.code,
@@ -1228,7 +1229,8 @@ export function createRacesHandlers(state: MockState, tools: MockTools) {
       await track(request);
       if (!state.loggedIn) return response.untyped(unauthorized());
       if (!csrfOk(request)) return response.untyped(problemReply(403, badCsrf));
-      const body = await request.json();
+      // Read a clone: course requests are passed on to the courses handler, which reads the body.
+      const body = await request.clone().json();
       if (body.race_id === null || body.race_id === undefined) {
         // Course predictions belong to the courses area.
         return undefined;
