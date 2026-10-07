@@ -182,6 +182,10 @@ def test_objective_follows_the_closest_finisher(client: TestClient, seeded: Seed
     assert body["reference"]["bib"] == "2"  # 86,400 s is closest to 80,000 s
     finish = body["control_points"][-1]
     assert finish["elapsed_seconds"] == 86_400
+    # The target is the reference's splits scaled to end exactly at the requested time.
+    assert finish["target_elapsed_seconds"] == 80_000
+    first_leg = body["control_points"][1]
+    assert first_leg["target_elapsed_seconds"] == round(4_800 * 80_000 / 86_400)
     # The window around the 2nd finisher holds the first three.
     assert finish["mean_elapsed_seconds"] == (72_000 + 86_400 + 108_000) // 3
     assert [p["control_point_id"] for p in body["control_points"]] == [
@@ -198,3 +202,15 @@ def test_objective_needs_a_positive_time(client: TestClient, seeded: Seeded) -> 
     )
 
     assert response.status_code == 422
+
+
+def test_years_with_events(client: TestClient, seeded: Seeded) -> None:
+    items = client.get("/api/events/years").json()["items"]
+
+    assert items == [{"year": 2024, "events": 1}, {"year": 2023, "events": 1}]
+
+
+def test_race_summaries_carry_zone_and_coherence(client: TestClient, seeded: Seeded) -> None:
+    race = client.get(f"/api/events/{seeded.event.id}").json()["races"][0]
+
+    assert race["time_zone"] is None and race["is_coherent"] is None

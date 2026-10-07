@@ -77,6 +77,13 @@ def list_events(
     return page, next_key
 
 
+def event_years(db: Session) -> list[tuple[int, int]]:
+    rows = db.execute(
+        select(Event.year, func.count()).group_by(Event.year).order_by(Event.year.desc())
+    )
+    return [(year, count) for year, count in rows]
+
+
 def get_event(db: Session, event_id: int) -> Event:
     event = db.get(Event, event_id)
     if event is None:

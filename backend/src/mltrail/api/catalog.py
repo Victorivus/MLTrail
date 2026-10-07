@@ -24,6 +24,20 @@ class EventOut(Schema):
     country: str | None
 
 
+class YearCount(Schema):
+    year: int
+    events: int
+
+
+class YearList(Schema):
+    items: list[YearCount]
+
+
+@router.get("/events/years", description="Years that have events, newest first.")
+def event_years(db: SessionDep) -> YearList:
+    return YearList(items=[YearCount(year=y, events=n) for y, n in queries.event_years(db)])
+
+
 class EventSummary(EventOut):
     race_count: int
 
@@ -63,6 +77,10 @@ class RaceSummary(Schema):
     elevation_gain_m: int | None
     elevation_loss_m: int | None
     start_at: datetime | None
+    # IANA zone; null means start_at is the local wall-clock time (render it as UTC).
+    time_zone: str | None
+    # False when the race's splits don't add up (garbled passages); null without splits.
+    is_coherent: bool | None
     runners: int
     finishers: int
 
@@ -87,6 +105,8 @@ def get_event(event_id: int, db: SessionDep) -> EventDetail:
             elevation_gain_m=race.elevation_gain_m,
             elevation_loss_m=race.elevation_loss_m,
             start_at=race.start_at,
+            time_zone=race.time_zone,
+            is_coherent=race.is_coherent,
             runners=runners,
             finishers=finishers,
         )
@@ -334,6 +354,8 @@ class ObjectiveRequest(Schema):
 
 class ObjectivePointOut(Schema):
     control_point_id: int
+    # The reference runner's split scaled to the requested finish time: the target.
+    target_elapsed_seconds: int
     # The reference runner's split and leg paces (s/km; normalised: per km + D+/100).
     elapsed_seconds: int
     pace_seconds_per_km: float | None
@@ -368,6 +390,9 @@ def race_objective(race_id: int, body: ObjectiveRequest, db: SessionDep) -> Obje
     _, _, points = queries.get_race(db, race_id)
     plan = queries.objective_plan(db, race_id, points, body.finish_seconds)
     ref = plan.reference
+    # Scale the reference runner's splits so they end exactly at the requested time.
+    ref_finish = plan.points[-1].elapsed_seconds if plan.points else 0
+    scale = body.finish_seconds / ref_finish if ref_finish > 0 else 1.0
     return ObjectiveOut(
         race_id=race_id,
         finish_seconds=body.finish_seconds,
@@ -380,5 +405,11 @@ def race_objective(race_id: int, body: ObjectiveRequest, db: SessionDep) -> Obje
             finish_seconds=ref.finish_seconds,
         ),
         neighbours=plan.neighbours,
-        control_points=[ObjectivePointOut(**vars(p)) for p in plan.points],
+        control_points=[
+            ObjectivePointOut(
+                **vars(p),
+                target_elapsed_seconds=round(p.elapsed_seconds * scale),
+            )
+            for p in plan.points
+        ],
     )

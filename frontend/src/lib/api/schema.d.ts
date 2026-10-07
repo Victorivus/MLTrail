@@ -243,6 +243,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/years": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Event Years
+         * @description Years that have events, newest first.
+         */
+        get: operations["event_years_api_events_years_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events/{event_id}": {
         parameters: {
             query?: never;
@@ -976,6 +996,8 @@ export interface components {
             normalised_pace: number | null;
             /** Pace Seconds Per Km */
             pace_seconds_per_km: number | null;
+            /** Target Elapsed Seconds */
+            target_elapsed_seconds: number;
         };
         /** ObjectiveReference */
         ObjectiveReference: {
@@ -1168,12 +1190,16 @@ export interface components {
             finishers: number;
             /** Id */
             id: number;
+            /** Is Coherent */
+            is_coherent: boolean | null;
             /** Name */
             name: string;
             /** Runners */
             runners: number;
             /** Start At */
             start_at: string | null;
+            /** Time Zone */
+            time_zone: string | null;
         };
         /**
          * ResultStatus
@@ -1310,6 +1336,18 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** YearCount */
+        YearCount: {
+            /** Events */
+            events: number;
+            /** Year */
+            year: number;
+        };
+        /** YearList */
+        YearList: {
+            /** Items */
+            items: components["schemas"]["YearCount"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -1374,6 +1412,8 @@ export type UserOut = components['schemas']['UserOut'];
 export type UserRole = components['schemas']['UserRole'];
 export type UserUpdate = components['schemas']['UserUpdate'];
 export type Waypoint = components['schemas']['Waypoint'];
+export type YearCount = components['schemas']['YearCount'];
+export type YearList = components['schemas']['YearList'];
 export type $defs = Record<string, never>;
 export interface operations {
     list_invites_api_admin_invites_get: {
@@ -3640,6 +3680,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    event_years_api_events_years_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["YearList"];
                 };
             };
             /** @description Bad Request */
