@@ -57,6 +57,29 @@ export function formatPace(secondsPerKm: Num, locale: string = activeLocale()): 
   return `${clock(secondsPerKm, locale, false)} /km`;
 }
 
+/**
+ * A rounded, human duration for prose, e.g. 1094 → "18 min", 4500 → "1 hr 15 min",
+ * 42 → "42 sec". Used where an exact clock time would be false precision
+ * (model error margins, typical durations).
+ */
+export function formatApproxDuration(seconds: Num, locale: string = activeLocale()): string {
+  if (!isPresent(seconds)) return MISSING;
+  const abs = Math.round(Math.abs(seconds));
+  const unit = (value: number, name: "second" | "minute" | "hour") =>
+    numberFormat(locale, {
+      style: "unit",
+      unit: name,
+      unitDisplay: "short",
+      maximumFractionDigits: 0,
+    }).format(value);
+  if (abs < 60) return unit(abs, "second");
+  const totalMinutes = Math.round(abs / 60);
+  if (totalMinutes < 60) return unit(totalMinutes, "minute");
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return minutes === 0 ? unit(hours, "hour") : `${unit(hours, "hour")} ${unit(minutes, "minute")}`;
+}
+
 export interface DistanceOptions {
   /** Decimal places (default 1). */
   fractionDigits?: number;
@@ -105,6 +128,14 @@ export function formatDateTime(iso: string | null | undefined, locale: string = 
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return MISSING;
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+/** A calendar date in the user's time zone, e.g. "7 Oct 2026". */
+export function formatDate(iso: string | null | undefined, locale: string = activeLocale()) {
+  if (!iso) return MISSING;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return MISSING;
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium" }).format(date);
 }
 
 const RELATIVE_STEPS: [Intl.RelativeTimeFormatUnit, number][] = [

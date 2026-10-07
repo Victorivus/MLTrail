@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   MISSING,
+  formatApproxDuration,
+  formatDate,
   formatDateTime,
   formatDistance,
   formatDuration,
@@ -116,6 +118,17 @@ describe("formatDateTime", () => {
   });
 });
 
+describe("formatDate", () => {
+  it("formats the calendar date only", () => {
+    expect(formatDate("2026-10-07T12:00:00Z", "en")).toBe("Oct 7, 2026");
+  });
+
+  it("returns a dash for missing or invalid input", () => {
+    expect(formatDate(undefined, "en")).toBe(MISSING);
+    expect(formatDate("not a date", "en")).toBe(MISSING);
+  });
+});
+
 describe("formatRelativeTime", () => {
   const now = Date.parse("2026-10-07T12:00:00Z");
 
@@ -131,5 +144,24 @@ describe("formatRelativeTime", () => {
 
   it("returns a dash for invalid input", () => {
     expect(formatRelativeTime("nope", now, "en")).toBe(MISSING);
+  });
+});
+
+describe("formatApproxDuration", () => {
+  it.each([
+    [0, "0 sec"],
+    [42.4, "42 sec"],
+    [59.6, "1 min"],
+    [1094, "18 min"],
+    [3599, "1 hr"],
+    [4500, "1 hr 15 min"],
+    [-1094, "18 min"],
+  ])("%d s → %s", (seconds, expected) => {
+    expect(formatApproxDuration(seconds, "en")).toBe(expected);
+  });
+
+  it("shows missing values as a dash", () => {
+    expect(formatApproxDuration(null, "en")).toBe(MISSING);
+    expect(formatApproxDuration(Number.NaN, "en")).toBe(MISSING);
   });
 });
