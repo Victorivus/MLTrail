@@ -1,0 +1,5 @@
+# Files that run in Linux containers or under make must keep LF endings,
+# even for contributors with core.autocrlf=true.
+Makefile    text eol=lf
+backend/**  text eol=lf
+deploy/**   text eol=lf

@@ -4,6 +4,22 @@ Work in progress.
 
 Lib to process results, make analysis of Trail running races and eventually build models to predict performances.
 
+# New web app (in progress)
+
+The Streamlit app is being replaced by a FastAPI + PostgreSQL backend and a
+React front end, specified in [`docs/refactor/`](docs/refactor/README.md).
+The new code lives in `backend/` and `deploy/`; it runs alongside the
+Streamlit app until cutover.
+
+Requirements: Docker, [uv](https://docs.astral.sh/uv/) and `make`.
+
+```
+make dev    # Postgres + API with hot reload on http://127.0.0.1:8000 (docs at /api/docs)
+make test   # starts Postgres if needed, then runs the backend tests
+make lint   # ruff + mypy --strict
+make down   # stop the stack (data is kept in a Docker volume)
+```
+
 # Installation
 
 Install Poetry:

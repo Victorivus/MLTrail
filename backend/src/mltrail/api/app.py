@@ -1,0 +1,39 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI
+
+from mltrail.api import health
+from mltrail.api.middleware import request_context
+from mltrail.api.problems import install_problem_handlers
+from mltrail.core.logging import configure_logging
+from mltrail.core.settings import Environment, Settings
+from mltrail.db.engine import make_engine
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    """Build the API. uvicorn calls it with no arguments (`--factory`); tests pass settings."""
+    settings = settings or Settings()
+    configure_logging(settings.log_level, json=settings.log_json)
+    engine = make_engine(settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        engine.dispose()
+
+    interactive_docs = settings.environment is not Environment.PROD
+    app = FastAPI(
+        title="MLTrail API",
+        lifespan=lifespan,
+        openapi_url="/api/openapi.json",
+        docs_url="/api/docs" if interactive_docs else None,
+        redoc_url=None,
+    )
+    app.state.settings = settings
+    app.state.engine = engine
+
+    install_problem_handlers(app)
+    app.middleware("http")(request_context)
+    app.include_router(health.router, prefix="/api")
+    return app

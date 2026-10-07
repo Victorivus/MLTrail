@@ -1,0 +1,33 @@
+# Production stack. Dev adds compose.dev.yaml on top (see `make dev`).
+# Not "mltrail": that is the Streamlit app's Compose project name while both coexist.
+name: mltrail-web
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: mltrail
+      POSTGRES_DB: mltrail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "mltrail", "-d", "mltrail"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  api:
+    build: ../backend
+    environment:
+      MLTRAIL_ENVIRONMENT: ${MLTRAIL_ENVIRONMENT:-prod}
+      MLTRAIL_DATABASE_URL: postgresql://mltrail:${POSTGRES_PASSWORD}@db:5432/mltrail
+      MLTRAIL_LOG_JSON: ${MLTRAIL_LOG_JSON:-true}
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

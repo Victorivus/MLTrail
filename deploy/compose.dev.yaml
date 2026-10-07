@@ -1,0 +1,16 @@
+# Dev overrides: ports on localhost, hot reload, and an extra database for tests.
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - ./initdb.dev:/docker-entrypoint-initdb.d:ro
+
+  api:
+    command:
+      ["uvicorn", "mltrail.api.app:create_app", "--factory", "--reload",
+       "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - ../backend/src:/app/src

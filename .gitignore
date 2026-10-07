@@ -1,6 +1,7 @@
 *
 #################
 !.gitignore
+!.gitattributes
 !.github/
 !.github/workflows/
 !.github/workflows/*
@@ -30,6 +31,17 @@ examples/*.ipynb
 !docs/
 !docs/refactor/
 !docs/refactor/*
+!Makefile
+# New web app: track everything under these, minus local build state.
+!backend/
+!backend/**
+!deploy/
+!deploy/**
+backend/.venv/
+**/__pycache__/
+**/.mypy_cache/
+**/.pytest_cache/
+**/.ruff_cache/
 !data/
 !data/csv/
 !data/csv/transgrancanaria/
