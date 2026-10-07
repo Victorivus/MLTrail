@@ -188,21 +188,37 @@ def race_table(db: Session, race_id: int, points: list[ControlPoint]) -> RaceTab
     )
 
 
+# Matches considered for ranking. A rare name has far fewer; a common one ("martin") has
+# ~150k, where any 5,000 still hold plenty of perfect matches, and scoring them all took >1 s.
+SEARCH_CANDIDATES = 5000
+
+
 def search_results(db: Session, *, q: str, limit: int) -> list[Row[Result, Race, Event, float]]:
     """Accent- and typo-tolerant name search ("garcia jose", "Müller, Jan") on the trigram
-    index. Word similarity matches a query against part of the full name."""
+    index. Word similarity matches a query against part of the full name.
+
+    Matches come from the GIN index (fast whether a name is rare or common) and only a capped
+    set of them is ranked. A GiST index can rank in index order, but was 10-20x slower for
+    rare names; GIN plus the cap keeps every query measured under 100 ms on the full data.
+    """
     folded = _folded(q.replace(",", " ").strip())
-    score = func.word_similarity(folded, name_search_expr)
     # The default (0.6) misses a one-letter typo in a short surname: "garsia" vs "garcia"
     # scores 0.43. Results are ranked by score, so the looser match only adds candidates.
     db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.4"))
+    candidates = (
+        select(Result.id, func.word_similarity(folded, name_search_expr).label("score"))
+        .where(folded.op("<%")(name_search_expr), Result.hidden.is_(False))
+        .limit(SEARCH_CANDIDATES)
+        .cte("candidates")
+        .prefix_with("MATERIALIZED")
+    )
     return list(
         db.execute(
-            select(Result, Race, Event, score.label("score"))
+            select(Result, Race, Event, candidates.c.score)
+            .join(candidates, candidates.c.id == Result.id)
             .join(Race, Race.id == Result.race_id)
             .join(Event, Event.id == Race.event_id)
-            .where(folded.op("<%")(name_search_expr), Result.hidden.is_(False))
-            .order_by(score.desc(), Event.year.desc(), Result.id)
+            .order_by(candidates.c.score.desc(), Event.year.desc(), Result.id)
             .limit(limit)
         ).all()
     )

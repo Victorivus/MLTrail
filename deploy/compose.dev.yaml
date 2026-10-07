@@ -7,6 +7,9 @@ services:
       - ./initdb.dev:/docker-entrypoint-initdb.d:ro
 
   api:
+    environment:
+      # File events don't cross the macOS VM's bind mounts; poll so --reload notices edits.
+      WATCHFILES_FORCE_POLLING: "true"
     command:
       ["uvicorn", "mltrail.api.app:create_app", "--factory", "--reload",
        "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
@@ -23,3 +26,8 @@ services:
   web:
     ports: !override
       - "127.0.0.1:8080:8080"
+
+  # Run the migrations from the working tree, like the API and worker.
+  migrate:
+    volumes:
+      - ../backend/src:/app/src
