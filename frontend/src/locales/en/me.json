@@ -1,1 +1,174 @@
-{}
+{
+  "status": {
+    "finished": "Finished",
+    "dnf": "DNF",
+    "dns": "DNS",
+    "dsq": "DSQ",
+    "unknown": "No time"
+  },
+  "position": "Pos. {{position}}",
+  "bib": "Bib {{bib}}",
+  "eventYear": "{{event}} {{year}}",
+  "results": {
+    "title": "My results",
+    "description": "Find yourself in past races, claim your results and choose which ones teach your model how you run.",
+    "search": {
+      "title": "Find your results",
+      "description": "Search by name across every imported race. Accents and small typos are fine.",
+      "label": "Runner name",
+      "placeholder": "e.g. Garcia, or Victor Garcia",
+      "hint": "Type at least 2 characters.",
+      "clear": "Clear search",
+      "searching": "Searching…",
+      "count_one": "{{count}} match for “{{q}}”",
+      "count_other": "{{count}} matches for “{{q}}”",
+      "idleTitle": "Start typing your name",
+      "idleBody": "Matches from every imported race appear here. Mark the ones you ran with “This is me”.",
+      "emptyTitle": "No runners match “{{q}}”",
+      "emptyBody": "Check the spelling or try only your surname. Only races already imported into MLTrail are searched.",
+      "listLabel": "Search results",
+      "thisIsMe": "This is me",
+      "thisIsMeLabel": "This is me: {{runner}}, {{race}}, {{event}}",
+      "claimFailed": "We couldn't save that change. Try again."
+    },
+    "claimed": {
+      "title": "Your results",
+      "description": "Switch on the results that should train your model.",
+      "listLabel": "Your claimed results",
+      "selected_one": "{{count}} of {{total}} used for training",
+      "selected_other": "{{count}} of {{total}} used for training",
+      "needMore_one": "Select {{count}} more to train a model",
+      "needMore_other": "Select {{count}} more to train a model",
+      "ready": "Ready to train",
+      "useForTraining": "Use for training",
+      "useForTrainingLabel": "Use for training: {{race}}, {{event}}",
+      "remove": "Remove",
+      "removeLabel": "Remove {{race}}, {{event}} from my results",
+      "emptyTitle": "No results claimed yet",
+      "emptyBody": "Search for your name and press “This is me” on each race you ran.",
+      "trainCta": "Go to my model"
+    },
+    "guide": {
+      "title": "What makes a good training set",
+      "minimum": "At least {{min}} results",
+      "minimumBody": "The model needs a few races to tell your pacing apart from the course's difficulty.",
+      "variety": "Varied races beat repeats",
+      "varietyBody": "Short and long, steep and runnable: each new kind of race teaches it something three editions of the same one can't.",
+      "recent": "Recent form counts",
+      "recentBody": "Switch off old races that no longer reflect how you run. They stay claimed, just unused."
+    }
+  },
+  "model": {
+    "title": "Your model",
+    "description": "Train a model on your own races, follow its progress and switch between versions.",
+    "train": {
+      "firstTitle": "Train your first model",
+      "title": "Train a new version",
+      "body_one": "Uses the {{count}} result you've selected for training. It usually takes a few minutes, and you can leave this page meanwhile.",
+      "body_other": "Uses the {{count}} results you've selected for training. It usually takes a few minutes, and you can leave this page meanwhile.",
+      "belowMinimum_one": "Select at least {{min}} results for training to start. You have {{count}} selected.",
+      "belowMinimum_other": "Select at least {{min}} results for training to start. You have {{count}} selected.",
+      "chooseResults": "Choose results",
+      "start": "Start training",
+      "starting": "Starting…",
+      "alreadyRunning": "A training was already running (started from another tab or device). Its progress is shown here.",
+      "selectedLabel": "Selected for training",
+      "minimumLabel": "(min. {{min}})"
+    },
+    "progress": {
+      "title": "Training in progress",
+      "queued": "Waiting for the trainer",
+      "running": "Training",
+      "percent": "{{percent}}% complete",
+      "started": "Started {{time}}",
+      "queuedAt": "Queued {{time}}",
+      "races_one": "on {{count}} race",
+      "races_other": "on {{count}} races",
+      "progressLabel": "Training progress",
+      "leaveHint": "You can leave this page. We'll let you know when it's done.",
+      "cancel": "Cancel training",
+      "cancelling": "Cancelling…",
+      "cancelTitle": "Cancel this training?",
+      "cancelBody": "The work done so far is discarded. Your current model stays active.",
+      "cancelConfirm": "Cancel training",
+      "cancelKeep": "Keep training"
+    },
+    "announce": {
+      "queued": "Training queued.",
+      "running": "Training: {{message}}",
+      "succeeded": "Training finished. Your new model is active.",
+      "failed": "Training failed. {{error}}",
+      "cancelled": "Training cancelled."
+    },
+    "active": {
+      "title": "Active model",
+      "eyebrow": "Predicting your races",
+      "headline": "Typically within ±{{margin}} per leg",
+      "explain": "On legs of your races it didn't train on, predictions were off by {{margin}} on average (the mean absolute error for each leg between two checkpoints).",
+      "noMetrics": "This version has no accuracy figures.",
+      "races": "Trained on",
+      "racesValue_one": "{{count}} race",
+      "racesValue_other": "{{count}} races",
+      "trained": "Trained",
+      "fit": "Variance explained",
+      "took": "Training took",
+      "noneTitle": "No model yet",
+      "noneBody": "Once you've selected at least {{min}} of your results, train your first model here. It then predicts your splits on any race or course."
+    },
+    "stale": {
+      "title": "Your active model needs retraining",
+      "body": "It was trained with an older version of MLTrail's prediction code and can't be loaded safely any more. Retrain it on your current selection; it takes a few minutes.",
+      "cta": "Retrain now"
+    },
+    "failed": {
+      "title": "The last training failed",
+      "fallback": "Something went wrong while training. Try again in a moment.",
+      "retry": "Try again"
+    },
+    "history": {
+      "title": "Version history",
+      "description": "Your active model and the 5 most recent other versions are kept, so you can switch back at any time.",
+      "listLabel": "Model versions",
+      "version": "Version {{number}}",
+      "races_one": "{{count}} race",
+      "races_other": "{{count}} races",
+      "mae": "typically within ±{{margin}} per leg",
+      "staleNote": "Trained with an older version of the app; retrain to use it",
+      "badge": {
+        "active": "Active",
+        "queued": "Queued",
+        "running": "Training",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "stale": "Needs retraining"
+      },
+      "use": "Use this version",
+      "useLabel": "Use version {{number}}",
+      "using": "Switching…",
+      "delete": "Delete",
+      "deleteLabel": "Delete version {{number}}",
+      "deleteTitle": "Delete version {{number}}?",
+      "deleteBody": "This version is removed for good. Your active model isn't affected.",
+      "deleteConfirm": "Delete version",
+      "deleteKeep": "Keep it",
+      "staleError": "That version was trained with an older version of the app and can't be used any more. Retrain instead.",
+      "switched": "Version {{number}} is now your active model.",
+      "deleted": "Version {{number}} deleted.",
+      "emptyTitle": "No versions yet",
+      "emptyBody": "Every training you start shows up here, with how accurate it was."
+    }
+  },
+  "toast": {
+    "succeeded": {
+      "title": "Your model is ready",
+      "body": "Typically within ±{{margin}} per leg. It's now your active model."
+    },
+    "failed": {
+      "title": "Training failed",
+      "body": "Something went wrong while training. Try again in a moment."
+    },
+    "view": "View model",
+    "actionFailed": "That didn't work",
+    "actionFailedBody": "We couldn't save that change. Check your connection and try again."
+  }
+}
