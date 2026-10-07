@@ -1,1 +1,66 @@
-{}
+{
+  "title": "Admin",
+  "description": "Manage who can use MLTrail: invite people, change roles and deactivate accounts.",
+  "eyebrow": "Administration",
+  "roles": {
+    "user": "Member",
+    "admin": "Admin"
+  },
+  "users": {
+    "title": "Users",
+    "description": "Changing a role or deactivating someone signs them out everywhere.",
+    "count_one": "{{count}} user",
+    "count_other": "{{count}} users",
+    "columns": {
+      "user": "User",
+      "role": "Role",
+      "active": "Active",
+      "lastLogin": "Last sign-in",
+      "created": "Joined"
+    },
+    "you": "You",
+    "never": "Never",
+    "neverSignedIn": "Never signed in",
+    "inactive": "Deactivated",
+    "lastLogin": "Last sign-in {{time}}",
+    "joined": "Joined {{date}}",
+    "roleLabel": "Role for {{username}}",
+    "activeLabel": "Account active: {{username}}",
+    "selfHint": "You can't change your own role or deactivate yourself.",
+    "confirm": {
+      "makeAdminTitle": "Make {{username}} an admin?",
+      "makeAdminBody": "Admins can invite people, change roles and deactivate accounts. {{username}} is signed out of every device and gets the new role at their next sign-in.",
+      "makeUserTitle": "Make {{username}} a member?",
+      "makeUserBody": "{{username}} loses access to the admin area and is signed out of every device.",
+      "deactivateTitle": "Deactivate {{username}}?",
+      "deactivateBody": "{{username}} is signed out of every device and can't sign in until reactivated. Their results and models are kept.",
+      "activateTitle": "Reactivate {{username}}?",
+      "activateBody": "{{username}} can sign in again with their existing password.",
+      "makeAdmin": "Make admin",
+      "makeUser": "Make member",
+      "deactivate": "Deactivate",
+      "activate": "Reactivate",
+      "cancel": "Cancel"
+    },
+    "saved": "Saved. {{username}} has been signed out everywhere.",
+    "emptyTitle": "No users yet",
+    "emptyBody": "Invite someone to get started."
+  },
+  "invite": {
+    "title": "Invite someone",
+    "description": "MLTrail is invite-only. Each link works once and expires after 72 hours.",
+    "email": "Email address",
+    "emailHint": "Only used to label the invite; nothing is sent. Share the link yourself.",
+    "emailInvalid": "Enter an email address, like name@example.com.",
+    "submit": "Create invite link",
+    "submitting": "Creating…",
+    "createdTitle": "Invite link for {{email}}",
+    "onceWarning": "Copy it now: for security, this link is shown only once and can't be retrieved later.",
+    "linkLabel": "Invite link",
+    "copy": "Copy link",
+    "copied": "Copied",
+    "copyFailed": "Couldn't copy automatically. Select the link and copy it.",
+    "expires": "Expires {{date}}",
+    "done": "Done"
+  }
+}
