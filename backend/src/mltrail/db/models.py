@@ -86,7 +86,7 @@ class Race(Base):
     event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
     code: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
-    distance_km: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    distance_km: Mapped[Decimal | None] = mapped_column(Numeric(7, 3))
     elevation_gain_m: Mapped[int | None] = mapped_column(Integer)
     # Positive here; ML features keep their own (negative) sign convention.
     elevation_loss_m: Mapped[int | None] = mapped_column(Integer)
@@ -125,6 +125,7 @@ class Result(Base):
     sex: Mapped[str | None] = mapped_column(Text)
     category: Mapped[str | None] = mapped_column(Text)
     position: Mapped[int | None] = mapped_column(Integer)
+    sex_position: Mapped[int | None] = mapped_column(Integer)
     category_position: Mapped[int | None] = mapped_column(Integer)
     status: Mapped[ResultStatus] = mapped_column(
         _pg_enum(ResultStatus, "result_status"), server_default=ResultStatus.UNKNOWN.value
@@ -145,7 +146,7 @@ class ControlPoint(Base):
     seq: Mapped[int] = mapped_column(SmallInteger)
     code: Mapped[str] = mapped_column(Text)
     name: Mapped[str | None] = mapped_column(Text)
-    distance_km: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    distance_km: Mapped[Decimal | None] = mapped_column(Numeric(7, 3))
     # Cumulative from the start.
     elevation_gain_m: Mapped[int | None] = mapped_column(Integer)
     elevation_loss_m: Mapped[int | None] = mapped_column(Integer)

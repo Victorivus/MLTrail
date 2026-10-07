@@ -4,6 +4,8 @@ import argparse
 import getpass
 import os
 import sys
+import time
+from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import select
@@ -14,6 +16,7 @@ from mltrail.core.settings import Settings
 from mltrail.db.engine import make_engine
 from mltrail.db.models import User, UserRole
 from mltrail.db.session import make_session_factory
+from mltrail.ingestion.sqlite_import import import_sqlite, iter_legacy_event_ids, open_readonly
 
 
 def _read_password() -> str:
@@ -54,6 +57,27 @@ def create_user(args: argparse.Namespace) -> None:
     print(f"Created {role.value} {username!r}.")
 
 
+def import_legacy(args: argparse.Namespace) -> None:
+    engine = make_engine(Settings())
+    started = time.monotonic()
+    try:
+        with open_readonly(Path(args.path)) as source, engine.connect() as conn:
+            events = list(iter_legacy_event_ids(source, args.events)) if args.events else None
+            if args.events and not events:
+                sys.exit("No legacy events match --events.")
+            with conn.begin() as tx:
+                report = import_sqlite(
+                    conn, source, replace=args.replace, events=events, admins=args.admin
+                )
+                print(report.render())
+                if not report.ok:
+                    tx.rollback()
+                    sys.exit("Validation failed; nothing was imported.")
+    finally:
+        engine.dispose()
+    print(f"Imported in {time.monotonic() - started:.0f} s.")
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="mltrail")
     commands = parser.add_subparsers(required=True)
@@ -62,5 +86,19 @@ def main(argv: list[str] | None = None) -> None:
     create.add_argument("email")
     create.add_argument("--admin", action="store_true")
     create.set_defaults(handler=create_user)
+    legacy = commands.add_parser(
+        "import-sqlite", help="Import the legacy SQLite database (opened read-only)."
+    )
+    legacy.add_argument("path", help="Path to the legacy events.db.")
+    legacy.add_argument(
+        "--replace", action="store_true", help="Empty the target tables first (rerun)."
+    )
+    legacy.add_argument(
+        "--events", nargs="+", metavar="CODE[:YEAR]", help="Only these events (a dev subset)."
+    )
+    legacy.add_argument(
+        "--admin", nargs="+", default=[], metavar="USERNAME", help="Give these users admin."
+    )
+    legacy.set_defaults(handler=import_legacy)
     args = parser.parse_args(argv)
     args.handler(args)

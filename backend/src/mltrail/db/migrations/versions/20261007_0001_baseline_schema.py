@@ -220,7 +220,7 @@ def upgrade() -> None:
         sa.Column("event_id", sa.BigInteger(), nullable=False),
         sa.Column("code", sa.Text(), nullable=False),
         sa.Column("name", sa.Text(), nullable=False),
-        sa.Column("distance_km", sa.Numeric(precision=6, scale=2), nullable=True),
+        sa.Column("distance_km", sa.Numeric(precision=7, scale=3), nullable=True),
         sa.Column("elevation_gain_m", sa.Integer(), nullable=True),
         sa.Column("elevation_loss_m", sa.Integer(), nullable=True),
         sa.Column("start_at", sa.DateTime(timezone=True), nullable=True),
@@ -275,7 +275,7 @@ def upgrade() -> None:
         sa.Column("seq", sa.SmallInteger(), nullable=False),
         sa.Column("code", sa.Text(), nullable=False),
         sa.Column("name", sa.Text(), nullable=True),
-        sa.Column("distance_km", sa.Numeric(precision=6, scale=2), nullable=True),
+        sa.Column("distance_km", sa.Numeric(precision=7, scale=3), nullable=True),
         sa.Column("elevation_gain_m", sa.Integer(), nullable=True),
         sa.Column("elevation_loss_m", sa.Integer(), nullable=True),
         sa.Column(
@@ -301,6 +301,7 @@ def upgrade() -> None:
         sa.Column("sex", sa.Text(), nullable=True),
         sa.Column("category", sa.Text(), nullable=True),
         sa.Column("position", sa.Integer(), nullable=True),
+        sa.Column("sex_position", sa.Integer(), nullable=True),
         sa.Column("category_position", sa.Integer(), nullable=True),
         sa.Column(
             "status",
