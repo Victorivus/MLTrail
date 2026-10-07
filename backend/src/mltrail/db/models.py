@@ -1,0 +1,358 @@
+"""ORM mapping of the schema in docs/refactor/03-models-and-ml.md and 04-data.md.
+
+Alembic migrations are the source of truth for the database; these classes must match them
+(tests/db/test_migrations.py fails on any drift).
+"""
+
+import enum
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import (
+    REAL,
+    BigInteger,
+    Boolean,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Identity,
+    Index,
+    Integer,
+    LargeBinary,
+    MetaData,
+    Numeric,
+    SmallInteger,
+    Text,
+    UniqueConstraint,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY, CITEXT, INET, JSONB, UUID
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+# Deterministic constraint names, so migrations can refer to them.
+NAMING_CONVENTION = {
+    "ix": "%(table_name)s_%(column_0_N_name)s",
+    "uq": "%(table_name)s_%(column_0_N_name)s_key",
+    "ck": "%(table_name)s_%(constraint_name)s_check",
+    "fk": "%(table_name)s_%(column_0_name)s_fkey",
+    "pk": "%(table_name)s_pkey",
+}
+
+
+class Base(DeclarativeBase):
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
+
+
+def _identity_pk() -> Mapped[int]:
+    # BY DEFAULT rather than ALWAYS: the SQLite migration COPYs rows with ids it assigned.
+    return mapped_column(BigInteger, Identity(), primary_key=True, sort_order=-10)
+
+
+def _created_at() -> Mapped[datetime]:
+    return mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+def _pg_enum(cls: type[enum.Enum], name: str) -> Enum:
+    return Enum(cls, name=name, values_callable=lambda e: [m.value for m in e])
+
+
+# The indexed expression; name-search queries must use exactly this to hit the index.
+NAME_SEARCH_EXPR = "f_unaccent(lower(coalesce(surname, '') || ' ' || coalesce(name, '')))"
+
+
+# --- Catalog (public race data from LiveTrail) -------------------------------------------
+
+
+class Event(Base):
+    __tablename__ = "events"
+    __table_args__ = (UniqueConstraint("code", "year"),)
+
+    id: Mapped[int] = _identity_pk()
+    code: Mapped[str] = mapped_column(Text)
+    year: Mapped[int] = mapped_column(SmallInteger)
+    name: Mapped[str] = mapped_column(Text)
+    country: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class Race(Base):
+    __tablename__ = "races"
+    __table_args__ = (UniqueConstraint("event_id", "code"),)
+
+    id: Mapped[int] = _identity_pk()
+    event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    code: Mapped[str] = mapped_column(Text)
+    name: Mapped[str] = mapped_column(Text)
+    distance_km: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    elevation_gain_m: Mapped[int | None] = mapped_column(Integer)
+    # Positive here; ML features keep their own (negative) sign convention.
+    elevation_loss_m: Mapped[int | None] = mapped_column(Integer)
+    start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    time_zone: Mapped[str | None] = mapped_column(Text)
+    # Sum of splits ≈ finish times: a data-quality flag used to pick training data.
+    is_coherent: Mapped[bool | None] = mapped_column(Boolean)
+    needs_category_backfill: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    imported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = _created_at()
+
+
+class ResultStatus(enum.StrEnum):
+    FINISHED = "finished"
+    DNF = "dnf"
+    DNS = "dns"
+    DSQ = "dsq"
+    UNKNOWN = "unknown"
+
+
+class Result(Base):
+    __tablename__ = "results"
+    __table_args__ = (
+        UniqueConstraint("race_id", "bib"),
+        # Accent- and case-insensitive trigram name search (see 04).
+        Index(
+            "results_name_trgm", text(f"{NAME_SEARCH_EXPR} gin_trgm_ops"), postgresql_using="gin"
+        ),
+    )
+
+    id: Mapped[int] = _identity_pk()
+    race_id: Mapped[int] = mapped_column(ForeignKey("races.id", ondelete="CASCADE"))
+    bib: Mapped[str] = mapped_column(Text)
+    surname: Mapped[str | None] = mapped_column(Text)
+    name: Mapped[str | None] = mapped_column(Text)
+    sex: Mapped[str | None] = mapped_column(Text)
+    category: Mapped[str | None] = mapped_column(Text)
+    position: Mapped[int | None] = mapped_column(Integer)
+    category_position: Mapped[int | None] = mapped_column(Integer)
+    status: Mapped[ResultStatus] = mapped_column(
+        _pg_enum(ResultStatus, "result_status"), server_default=ResultStatus.UNKNOWN.value
+    )
+    finish_seconds: Mapped[int | None] = mapped_column(Integer)
+    wave_offset_seconds: Mapped[int | None] = mapped_column(Integer)
+    # Takedown requests: hidden results are excluded from search (07, Privacy).
+    hidden: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    created_at: Mapped[datetime] = _created_at()
+
+
+class ControlPoint(Base):
+    __tablename__ = "control_points"
+    __table_args__ = (UniqueConstraint("race_id", "seq"), UniqueConstraint("race_id", "code"))
+
+    id: Mapped[int] = _identity_pk()
+    race_id: Mapped[int] = mapped_column(ForeignKey("races.id", ondelete="CASCADE"))
+    seq: Mapped[int] = mapped_column(SmallInteger)
+    code: Mapped[str] = mapped_column(Text)
+    name: Mapped[str | None] = mapped_column(Text)
+    distance_km: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    # Cumulative from the start.
+    elevation_gain_m: Mapped[int | None] = mapped_column(Integer)
+    elevation_loss_m: Mapped[int | None] = mapped_column(Integer)
+    created_at: Mapped[datetime] = _created_at()
+
+
+class TimingPoint(Base):
+    __tablename__ = "timing_points"
+    __table_args__ = (Index("timing_points_cp", "control_point_id"),)
+
+    result_id: Mapped[int] = mapped_column(
+        ForeignKey("results.id", ondelete="CASCADE"), primary_key=True
+    )
+    control_point_id: Mapped[int] = mapped_column(
+        ForeignKey("control_points.id", ondelete="CASCADE"), primary_key=True
+    )
+    elapsed_seconds: Mapped[int] = mapped_column(Integer)
+    is_interpolated: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+
+
+class SegmentFeature(Base):
+    """One row per (result, segment), rebuilt per race. seq 0 is the whole race."""
+
+    __tablename__ = "segment_features"
+
+    result_id: Mapped[int] = mapped_column(
+        ForeignKey("results.id", ondelete="CASCADE"), primary_key=True
+    )
+    seq: Mapped[int] = mapped_column(SmallInteger, primary_key=True)
+    # Names and sign convention as the legacy `features` table (descent is negative).
+    dist_total: Mapped[float] = mapped_column(REAL)
+    elevation_pos_total: Mapped[int] = mapped_column(Integer)
+    elevation_neg_total: Mapped[int] = mapped_column(Integer)
+    dist_segment: Mapped[float] = mapped_column(REAL)
+    dist_cumul: Mapped[float] = mapped_column(REAL)
+    elevation_pos_segment: Mapped[int] = mapped_column(Integer)
+    elevation_pos_cumul: Mapped[int] = mapped_column(Integer)
+    elevation_neg_segment: Mapped[int] = mapped_column(Integer)
+    elevation_neg_cumul: Mapped[int] = mapped_column(Integer)
+    segment_seconds: Mapped[int] = mapped_column(Integer)
+
+
+# --- Accounts -----------------------------------------------------------------------------
+
+
+class UserRole(enum.StrEnum):
+    USER = "user"
+    ADMIN = "admin"
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id: Mapped[int] = _identity_pk()
+    username: Mapped[str] = mapped_column(CITEXT, unique=True)
+    email: Mapped[str] = mapped_column(CITEXT, unique=True)
+    # argon2id; legacy bcrypt hashes are accepted and upgraded at the next login.
+    password_hash: Mapped[str] = mapped_column(Text)
+    role: Mapped[UserRole] = mapped_column(
+        _pg_enum(UserRole, "user_role"), server_default=UserRole.USER.value
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    created_at: Mapped[datetime] = _created_at()
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class UserSession(Base):
+    __tablename__ = "sessions"
+    __table_args__ = (Index("sessions_user", "user_id"),)
+
+    # SHA-256 of the cookie token: a database leak doesn't expose live sessions.
+    id_hash: Mapped[bytes] = mapped_column(LargeBinary, primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = _created_at()
+    last_seen_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Idle timeout differs with "remember me", so it's stored per session.
+    idle_timeout_seconds: Mapped[int] = mapped_column(Integer)
+    user_agent: Mapped[str | None] = mapped_column(Text)
+    ip: Mapped[str | None] = mapped_column(INET)
+
+
+class Invite(Base):
+    __tablename__ = "invites"
+
+    token_hash: Mapped[bytes] = mapped_column(LargeBinary, primary_key=True)
+    email: Mapped[str] = mapped_column(CITEXT)
+    created_by: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = _created_at()
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class UserResult(Base):
+    """A result the user claimed as theirs."""
+
+    __tablename__ = "user_results"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    result_id: Mapped[int] = mapped_column(
+        ForeignKey("results.id", ondelete="CASCADE"), primary_key=True
+    )
+    include_in_training: Mapped[bool] = mapped_column(Boolean, server_default=text("true"))
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class Course(Base):
+    """An uploaded GPX course with its saved segmentation."""
+
+    __tablename__ = "courses"
+    __table_args__ = (UniqueConstraint("user_id", "source_sha256"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID, primary_key=True, server_default=func.gen_random_uuid()
+    )
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    name: Mapped[str] = mapped_column(Text)
+    source_sha256: Mapped[str] = mapped_column(Text)
+    # Compressed dense track; only loaded when a profile or prediction needs it.
+    track: Mapped[bytes] = mapped_column(LargeBinary, deferred=True)
+    waypoints: Mapped[list[dict[str, Any]]] = mapped_column(
+        JSONB, server_default=text("'[]'::jsonb")
+    )
+    dem_coverage: Mapped[float | None] = mapped_column(REAL)
+    boundaries_km: Mapped[list[float]] = mapped_column(ARRAY(REAL), server_default=text("'{}'"))
+    elevation_source: Mapped[str] = mapped_column(Text, server_default="dem")
+    smoothing_m: Mapped[float] = mapped_column(REAL, server_default=text("3"))
+    created_at: Mapped[datetime] = _created_at()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    __table_args__ = (Index("audit_log_at", "at"),)
+
+    id: Mapped[int] = _identity_pk()
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    action: Mapped[str] = mapped_column(Text)
+    ip: Mapped[str | None] = mapped_column(INET)
+    details: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+
+
+# --- Models (see 03) ----------------------------------------------------------------------
+
+
+class ModelStatus(enum.StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+    STALE = "stale"
+
+
+class Model(Base):
+    __tablename__ = "models"
+    __table_args__ = (
+        # One active model per user, and at most one training in flight per user.
+        Index("models_one_active", "user_id", unique=True, postgresql_where=text("is_active")),
+        Index(
+            "models_one_inflight",
+            "user_id",
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running')"),
+        ),
+        Index("models_user_created", "user_id", text("created_at DESC")),
+        # NULLs are distinct in unique indexes, so global models need their own guard.
+        Index(
+            "models_one_active_global",
+            text("(true)"),
+            unique=True,
+            postgresql_where=text("is_active AND user_id IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        UUID, primary_key=True, server_default=func.gen_random_uuid()
+    )
+    # NULL = a global model.
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    status: Mapped[ModelStatus] = mapped_column(
+        _pg_enum(ModelStatus, "model_status"), server_default=ModelStatus.QUEUED.value
+    )
+    is_active: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    progress: Mapped[float | None] = mapped_column(REAL)
+    progress_message: Mapped[str | None] = mapped_column(Text)
+    # Set by the API, checked by the worker between CV folds.
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    # User-safe message; the stack trace goes to the logs.
+    error: Mapped[str | None] = mapped_column(Text)
+    algorithm: Mapped[str] = mapped_column(Text)
+    feature_schema_version: Mapped[int] = mapped_column(Integer)
+    hyperparams: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    metrics: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    training_set: Mapped[list[int]] = mapped_column(JSONB)
+    library_versions: Mapped[dict[str, str] | None] = mapped_column(JSONB)
+    # Never selected by list queries.
+    artifact: Mapped[bytes | None] = mapped_column(LargeBinary, deferred=True)
+    artifact_sha256: Mapped[str | None] = mapped_column(Text)
+    artifact_format: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _created_at()
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

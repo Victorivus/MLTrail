@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "MLTrail web API and worker"
 requires-python = ">=3.12"
 dependencies = [
+    "alembic>=1.20.0",
     "fastapi>=0.142.3",
     "psycopg[binary]>=3.3.6",
     "pydantic-settings>=2.15.0",
@@ -27,7 +28,8 @@ target-version = "py312"
 select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101"]
+# Fixtures use fake credentials and SQL built from module constants.
+"tests/**" = ["S101", "S105", "S106", "S608"]
 
 [tool.mypy]
 strict = true
@@ -36,6 +38,12 @@ plugins = ["pydantic.mypy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
+filterwarnings = [
+    "error",
+    # Reflection can't parse the trigram index's operator class; it's excluded from the
+    # drift check and tested directly (see mltrail.db.session.include_in_autogenerate).
+    "ignore:Expression #1 .* gin_trgm_ops:UserWarning",
+]
 
 [dependency-groups]
 dev = [

@@ -9,6 +9,7 @@ from mltrail.api.problems import install_problem_handlers
 from mltrail.core.logging import configure_logging
 from mltrail.core.settings import Environment, Settings
 from mltrail.db.engine import make_engine
+from mltrail.db.session import make_session_factory
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -32,6 +33,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
     app.state.settings = settings
     app.state.engine = engine
+    app.state.session_factory = make_session_factory(engine)
 
     install_problem_handlers(app)
     app.middleware("http")(request_context)

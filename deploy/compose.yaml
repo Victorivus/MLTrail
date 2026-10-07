@@ -18,15 +18,25 @@ services:
       retries: 10
     restart: unless-stopped
 
-  api:
+  # Brings the schema to head before the API starts; exits when done.
+  migrate:
     build: ../backend
-    environment:
+    image: mltrail-backend
+    command: ["alembic", "upgrade", "head"]
+    environment: &backend-env
       MLTRAIL_ENVIRONMENT: ${MLTRAIL_ENVIRONMENT:-prod}
       MLTRAIL_DATABASE_URL: postgresql://mltrail:${POSTGRES_PASSWORD}@db:5432/mltrail
       MLTRAIL_LOG_JSON: ${MLTRAIL_LOG_JSON:-true}
     depends_on:
       db:
         condition: service_healthy
+
+  api:
+    image: mltrail-backend
+    environment: *backend-env
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
     restart: unless-stopped
 
 volumes:
