@@ -62,5 +62,28 @@
     "copyFailed": "Couldn't copy automatically. Select the link and copy it.",
     "expires": "Expires {{date}}",
     "done": "Done"
+  },
+  "invites": {
+    "title": "Invites",
+    "description": "Links already created. Revoke an unused one if it was sent to the wrong person.",
+    "listLabel": "Invites, newest first",
+    "status": {
+      "pending": "Pending",
+      "used": "Used",
+      "expired": "Expired"
+    },
+    "created": "Created {{time}}",
+    "expires": "expires {{time}}",
+    "expired": "expired {{time}}",
+    "used": "used {{time}}",
+    "revoke": "Revoke",
+    "revokeLabel": "Revoke the invite for {{email}}",
+    "revokeTitle": "Revoke the invite for {{email}}?",
+    "revokeBody": "The link stops working immediately. You can create a new one at any time.",
+    "revokeConfirm": "Revoke invite",
+    "revokeCancel": "Keep it",
+    "revoked": "The invite for {{email}} has been revoked.",
+    "emptyTitle": "No invites yet",
+    "emptyBody": "Invites you create appear here, so you can see which ones were used."
   }
 }

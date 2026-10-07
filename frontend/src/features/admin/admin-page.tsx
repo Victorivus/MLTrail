@@ -5,6 +5,7 @@ import { useCurrentUser } from "@/features/auth/api";
 import { useDocumentTitle } from "@/lib/use-document-title";
 
 import { InviteCard } from "./components/invite-card";
+import { InvitesCard } from "./components/invites-card";
 import { UsersCard } from "./components/users-card";
 
 export function AdminPage() {
@@ -16,7 +17,10 @@ export function AdminPage() {
     <div className="space-y-8">
       <PageHeader eyebrow={t("eyebrow")} title={t("title")} description={t("description")} />
       <div className="space-y-6">
-        <InviteCard />
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-2">
+          <InviteCard />
+          <InvitesCard />
+        </div>
         <UsersCard currentUserId={me?.id ?? -1} />
       </div>
     </div>

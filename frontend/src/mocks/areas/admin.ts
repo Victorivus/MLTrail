@@ -2,7 +2,7 @@
  * Admin: users and invites. Like the API, everything here answers 404 to
  * non-admins, and an admin can't change their own role or deactivate themselves (409).
  */
-import type { UserOut } from "@/lib/api/schema";
+import type { InviteSummary, UserOut } from "@/lib/api/schema";
 
 import type { MockTools } from "../handlers";
 import type { MockState } from "../state";
@@ -10,6 +10,8 @@ import type { MockState } from "../state";
 const INVITE_TTL_MS = 72 * 3_600_000;
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const hoursFrom = (iso: string, hours: number) =>
+  new Date(Date.parse(iso) + hours * 3_600_000).toISOString();
 
 function randomToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
@@ -21,6 +23,31 @@ function randomToken(): string {
 
 export function createAdminHandlers(state: MockState, tools: MockTools) {
   const { http, track, csrfOk, problem, problemReply, notAuthenticated, badCsrf } = tools;
+
+  // Newest first, like the API. Tokens are never listed: only their hash is stored.
+  let invites: InviteSummary[] = [
+    {
+      id: "4c1d7e2a-9b3f-4e8d-a6c5-1f0e2d3c4b5a",
+      email: "eva.lindqvist@example.com",
+      created_at: daysAgo(1),
+      expires_at: hoursFrom(daysAgo(1), 72),
+      used_at: null,
+    },
+    {
+      id: "7a8b9c0d-1e2f-4a3b-8c4d-5e6f7a8b9c0d",
+      email: "dmitri.k@example.com",
+      created_at: daysAgo(4),
+      expires_at: hoursFrom(daysAgo(4), 72),
+      used_at: daysAgo(3),
+    },
+    {
+      id: "0f1e2d3c-4b5a-4968-8778-695a4b3c2d1e",
+      email: "sam.okafor@example.org",
+      created_at: daysAgo(12),
+      expires_at: hoursFrom(daysAgo(12), 72),
+      used_at: null,
+    },
+  ];
 
   let users: UserOut[] = [
     {
@@ -129,8 +156,46 @@ export function createAdminHandlers(state: MockState, tools: MockTools) {
         );
       }
       const token = randomToken();
+      const createdAt = new Date().toISOString();
       const expiresAt = new Date(Date.now() + INVITE_TTL_MS).toISOString();
+      invites = [
+        {
+          id: crypto.randomUUID(),
+          email: body.email,
+          created_at: createdAt,
+          expires_at: expiresAt,
+          used_at: null,
+        },
+        ...invites,
+      ];
       return response(201).json({ token, path: `/invite/${token}`, expires_at: expiresAt });
+    }),
+
+    http.get("/api/admin/invites", async ({ request, response }) => {
+      await track(request);
+      const refused = guard(request, false);
+      if (refused) return response.untyped(refused);
+      return response(200).json({ items: invites });
+    }),
+
+    http.delete("/api/admin/invites/{invite_id}", async ({ request, params, response }) => {
+      await track(request);
+      const refused = guard(request, true);
+      if (refused) return response.untyped(refused);
+      const invite = invites.find((item) => item.id === params.invite_id);
+      if (!invite) return response.untyped(problemReply(404, problem(404, "No such invite.")));
+      if (invite.used_at !== null) {
+        return response.untyped(
+          problemReply(
+            409,
+            problem(409, "This invite has already been used.", {
+              detail: "This invite has already been used.",
+            }),
+          ),
+        );
+      }
+      invites = invites.filter((item) => item.id !== invite.id);
+      return response(204).empty();
     }),
   ];
 }
