@@ -1,5 +1,5 @@
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter
 from pydantic import Field, model_validator
@@ -24,7 +24,7 @@ class PredictionRequest(Schema):
     race_id: Annotated[int, Field(gt=0)] | None = None
     course_id: uuid.UUID | None = None
     boundaries_km: Annotated[list[float], Field(max_length=MAX_BOUNDARIES)] | None = None
-    elevation_source: str | None = None
+    elevation_source: Literal["dem", "gpx"] | None = None
     smoothing_m: Annotated[float, Field(ge=0, le=50)] | None = None
 
     @model_validator(mode="after")

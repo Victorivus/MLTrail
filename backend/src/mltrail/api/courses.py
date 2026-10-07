@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 from pydantic import Field
@@ -11,6 +11,7 @@ from mltrail.api.deps import AuthDep, SessionDep
 from mltrail.api.schemas import Schema
 from mltrail.courses import service
 from mltrail.courses.service import TileIndex
+from mltrail.db.models import DemStatus
 from mltrail.domain.gpx import MAX_GPX_BYTES
 
 router = APIRouter(prefix="/courses", tags=["courses"])
@@ -29,13 +30,16 @@ class Waypoint(Schema):
     name: str
 
 
+ElevationSource = Literal["dem", "gpx"]
+
+
 class CourseSummary(Schema):
     id: uuid.UUID
     name: str
     distance_km: float
     gain_m: float | None
     loss_m: float | None
-    dem_status: str
+    dem_status: DemStatus
     created_at: datetime
     updated_at: datetime
 
@@ -59,7 +63,10 @@ class ProfileOut(Schema):
 class CourseDetail(CourseSummary):
     waypoints: list[Waypoint]
     boundaries_km: list[float]
-    elevation_source: str
+    # The source used now: "gpx" while DEM elevations are pending or unavailable.
+    elevation_source: ElevationSource
+    # The user's saved choice, applied once DEM elevations are ready.
+    saved_elevation_source: ElevationSource
     smoothing_m: float
     dem_coverage: float | None
     profile: ProfileOut
@@ -73,7 +80,7 @@ def _summary(course: Any) -> CourseSummary:
         distance_km=totals["distance_km"],
         gain_m=totals.get("gain_m"),
         loss_m=totals.get("loss_m"),
-        dem_status=course.dem_status,
+        dem_status=DemStatus(course.dem_status),
         created_at=course.created_at,
         updated_at=course.updated_at,
     )
@@ -86,6 +93,7 @@ def _detail(course: Any) -> CourseDetail:
         waypoints=[Waypoint(**w) for w in course.waypoints],
         boundaries_km=list(course.boundaries_km),
         elevation_source=service.effective_source(course),
+        saved_elevation_source=course.elevation_source,
         smoothing_m=course.smoothing_m,
         dem_coverage=course.dem_coverage,
         profile=ProfileOut(
@@ -108,7 +116,11 @@ def list_courses(auth: AuthDep, db: SessionDep) -> CourseList:
     return CourseList(items=[_summary(c) for c in service.list_courses(db, user_id=auth.user.id)])
 
 
-@router.post("", status_code=201)
+@router.post(
+    "",
+    status_code=201,
+    responses={200: {"model": CourseDetail, "description": "This file was already uploaded"}},
+)
 async def upload_course(
     file: UploadFile,
     response: Response,
@@ -139,7 +151,7 @@ def get_course(course_id: uuid.UUID, auth: AuthDep, db: SessionDep) -> CourseDet
 class CourseUpdate(Schema):
     name: Annotated[str, Field(min_length=1, max_length=100)] | None = None
     boundaries_km: Annotated[list[float], Field(max_length=service.MAX_BOUNDARIES)] | None = None
-    elevation_source: str | None = None
+    elevation_source: ElevationSource | None = None
     smoothing_m: Annotated[float, Field(ge=0, le=50)] | None = None
 
 

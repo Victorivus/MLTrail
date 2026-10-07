@@ -306,6 +306,7 @@ function toDetail(course: StoredCourse): CourseDetail {
     waypoints: course.waypoints,
     boundaries_km: course.boundaries,
     elevation_source: effectiveSource(course),
+    saved_elevation_source: course.source,
     smoothing_m: course.smoothing,
     dem_coverage: course.demCoverage,
     profile: {

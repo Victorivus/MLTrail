@@ -605,12 +605,14 @@ export interface components {
             created_at: string;
             /** Dem Coverage */
             dem_coverage: number | null;
-            /** Dem Status */
-            dem_status: string;
+            dem_status: components["schemas"]["DemStatus"];
             /** Distance Km */
             distance_km: number;
-            /** Elevation Source */
-            elevation_source: string;
+            /**
+             * Elevation Source
+             * @enum {string}
+             */
+            elevation_source: "dem" | "gpx";
             /** Gain M */
             gain_m: number | null;
             /**
@@ -623,6 +625,11 @@ export interface components {
             /** Name */
             name: string;
             profile: components["schemas"]["ProfileOut"];
+            /**
+             * Saved Elevation Source
+             * @enum {string}
+             */
+            saved_elevation_source: "dem" | "gpx";
             /** Smoothing M */
             smoothing_m: number;
             /**
@@ -645,8 +652,7 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-            /** Dem Status */
-            dem_status: string;
+            dem_status: components["schemas"]["DemStatus"];
             /** Distance Km */
             distance_km: number;
             /** Gain M */
@@ -671,12 +677,17 @@ export interface components {
             /** Boundaries Km */
             boundaries_km?: number[] | null;
             /** Elevation Source */
-            elevation_source?: string | null;
+            elevation_source?: ("dem" | "gpx") | null;
             /** Name */
             name?: string | null;
             /** Smoothing M */
             smoothing_m?: number | null;
         };
+        /**
+         * DemStatus
+         * @enum {string}
+         */
+        DemStatus: "pending" | "ready" | "unavailable";
         /** ElevationTotals */
         ElevationTotals: {
             /** Gain M */
@@ -1032,7 +1043,7 @@ export interface components {
             /** Course Id */
             course_id?: string | null;
             /** Elevation Source */
-            elevation_source?: string | null;
+            elevation_source?: ("dem" | "gpx") | null;
             /** Race Id */
             race_id?: number | null;
             /** Smoothing M */
@@ -1315,6 +1326,7 @@ export type CourseDetail = components['schemas']['CourseDetail'];
 export type CourseList = components['schemas']['CourseList'];
 export type CourseSummary = components['schemas']['CourseSummary'];
 export type CourseUpdate = components['schemas']['CourseUpdate'];
+export type DemStatus = components['schemas']['DemStatus'];
 export type ElevationTotals = components['schemas']['ElevationTotals'];
 export type Enqueued = components['schemas']['Enqueued'];
 export type EventDetail = components['schemas']['EventDetail'];
@@ -3079,6 +3091,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description This file was already uploaded */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CourseDetail"];
+                };
+            };
             /** @description Successful Response */
             201: {
                 headers: {

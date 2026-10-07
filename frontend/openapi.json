@@ -188,14 +188,17 @@
             "title": "Dem Coverage"
           },
           "dem_status": {
-            "title": "Dem Status",
-            "type": "string"
+            "$ref": "#/components/schemas/DemStatus"
           },
           "distance_km": {
             "title": "Distance Km",
             "type": "number"
           },
           "elevation_source": {
+            "enum": [
+              "dem",
+              "gpx"
+            ],
             "title": "Elevation Source",
             "type": "string"
           },
@@ -233,6 +236,14 @@
           "profile": {
             "$ref": "#/components/schemas/ProfileOut"
           },
+          "saved_elevation_source": {
+            "enum": [
+              "dem",
+              "gpx"
+            ],
+            "title": "Saved Elevation Source",
+            "type": "string"
+          },
           "smoothing_m": {
             "title": "Smoothing M",
             "type": "number"
@@ -262,6 +273,7 @@
           "waypoints",
           "boundaries_km",
           "elevation_source",
+          "saved_elevation_source",
           "smoothing_m",
           "dem_coverage",
           "profile"
@@ -295,8 +307,7 @@
             "type": "string"
           },
           "dem_status": {
-            "title": "Dem Status",
-            "type": "string"
+            "$ref": "#/components/schemas/DemStatus"
           },
           "distance_km": {
             "title": "Distance Km",
@@ -373,6 +384,10 @@
           "elevation_source": {
             "anyOf": [
               {
+                "enum": [
+                  "dem",
+                  "gpx"
+                ],
                 "type": "string"
               },
               {
@@ -410,6 +425,15 @@
         },
         "title": "CourseUpdate",
         "type": "object"
+      },
+      "DemStatus": {
+        "enum": [
+          "pending",
+          "ready",
+          "unavailable"
+        ],
+        "title": "DemStatus",
+        "type": "string"
       },
       "ElevationTotals": {
         "additionalProperties": false,
@@ -1538,6 +1562,10 @@
           "elevation_source": {
             "anyOf": [
               {
+                "enum": [
+                  "dem",
+                  "gpx"
+                ],
                 "type": "string"
               },
               {
@@ -4465,6 +4493,16 @@
           "required": true
         },
         "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseDetail"
+                }
+              }
+            },
+            "description": "This file was already uploaded"
+          },
           "201": {
             "content": {
               "application/json": {
