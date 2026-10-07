@@ -1,0 +1,114 @@
+/*
+ * Data-visualisation tokens for the course map and profile, shared by
+ * MapLibre and ECharts (read with getComputedStyle, see use-viz-colors.ts) so
+ * the two always agree. Loaded with the course page chunk only.
+ *
+ * Gradient ramp: six classes whose lightness falls monotonically from flat to
+ * steep (yellow → orange → red → plum), readable with the common colour-vision
+ * deficiencies; the map adds a dark casing and a labelled legend, so colour is
+ * never the only cue.
+ */
+:root {
+  --course-viz-grade-0: #f3d35b;
+  --course-viz-grade-1: #f2a33a;
+  --course-viz-grade-2: #e36a2c;
+  --course-viz-grade-3: #c33b3b;
+  --course-viz-grade-4: #8e2556;
+  --course-viz-grade-5: #4f1a5a;
+  --course-viz-casing: #1c1917;
+  --course-viz-line: #1f3a2b;
+  --course-viz-line-alt: #78716c;
+  --course-viz-seg-a: #2f7a52;
+  --course-viz-seg-b: #9ab8a6;
+  --course-viz-split: #a8461f;
+  --course-viz-waypoint: #1c1917;
+  --course-viz-cursor: #1c1917;
+  --course-viz-axis: #57534e;
+  --course-viz-grid: #e2dfd8;
+  --course-viz-cumulative: #1f5135;
+  --course-viz-surface: #ffffff;
+}
+
+.dark {
+  --course-viz-grade-0: #f6dc78;
+  --course-viz-grade-1: #f6b25a;
+  --course-viz-grade-2: #f0844a;
+  --course-viz-grade-3: #e5574d;
+  --course-viz-grade-4: #d14883;
+  --course-viz-grade-5: #b65fc4;
+  --course-viz-casing: #0b0d0c;
+  --course-viz-line: #cfe9d9;
+  --course-viz-line-alt: #a9a49c;
+  --course-viz-seg-a: #74c495;
+  --course-viz-seg-b: #3c6b50;
+  --course-viz-split: #e8956b;
+  --course-viz-waypoint: #ebeae5;
+  --course-viz-cursor: #ebeae5;
+  --course-viz-axis: #a9a49c;
+  --course-viz-grid: #29312c;
+  --course-viz-cumulative: #74c495;
+  --course-viz-surface: #151a17;
+}
+
+/* MapLibre's controls, themed to match the app. */
+.course-map .maplibregl-ctrl-group {
+  border-radius: var(--radius);
+  box-shadow: 0 1px 2px 0 rgb(28 25 23 / 0.12);
+}
+
+.dark .course-map .maplibregl-ctrl-group {
+  background: var(--card);
+}
+
+.dark .course-map .maplibregl-ctrl-group button + button {
+  border-top-color: var(--border);
+}
+
+.dark .course-map .maplibregl-ctrl-icon {
+  filter: invert(0.9);
+}
+
+.dark .course-map .maplibregl-ctrl-attrib {
+  background: rgb(21 26 23 / 0.8);
+  color: var(--muted-foreground);
+}
+
+.dark .course-map .maplibregl-ctrl-scale {
+  background: rgb(21 26 23 / 0.8);
+  border-color: var(--muted-foreground);
+  color: var(--muted-foreground);
+}
+
+.dark .course-map .maplibregl-ctrl-attrib a {
+  color: var(--foreground);
+}
+
+/*
+ * Printing from a course with a prediction prints only the pace card, not the
+ * app around it (the header, the map and the editing tools).
+ */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+
+  body:has(.pace-card) {
+    background: #ffffff;
+  }
+
+  body:has(.pace-card) * {
+    visibility: hidden;
+  }
+
+  body:has(.pace-card) .pace-card,
+  body:has(.pace-card) .pace-card * {
+    visibility: visible;
+  }
+
+  body:has(.pace-card) .pace-card {
+    position: absolute;
+    inset: 0 0 auto 0;
+    display: block;
+    color: #000000;
+  }
+}

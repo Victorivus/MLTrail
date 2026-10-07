@@ -1,1 +1,241 @@
-{}
+{
+  "list": {
+    "title": "Courses",
+    "description": "Upload a GPX course, split it into segments and predict each one with your model.",
+    "eyebrow": "GPX",
+    "heading": "Saved courses",
+    "count_one": "{{count}} course",
+    "count_other": "{{count}} courses",
+    "open": "Open {{name}}",
+    "added": "Added {{date}}",
+    "delete": "Delete",
+    "deleteLabel": "Delete {{name}}",
+    "deleted": "“{{name}}” was deleted.",
+    "empty": {
+      "title": "No courses yet",
+      "description": "Upload the GPX of a race you're preparing for. It's saved here with its map, profile and your splits."
+    }
+  },
+  "upload": {
+    "title": "Upload a course",
+    "drop": "Drag a .gpx file here",
+    "or": "or",
+    "choose": "Choose a file",
+    "hint": "GPX tracks or routes, up to 10 MB. Waypoints become suggested splits.",
+    "dropNow": "Drop to upload",
+    "uploading": "Uploading {{name}}…",
+    "processing": "Reading the track…",
+    "progress": "{{loaded}} of {{total}}",
+    "cancel": "Cancel",
+    "duplicate": "You already uploaded this file: it's saved as “{{name}}”.",
+    "openExisting": "Open it",
+    "errorTitle": "We couldn't add this course",
+    "errors": {
+      "type": "Only .gpx files can be uploaded.",
+      "tooLarge": "This file is {{size}}; GPX files are limited to 10 MB.",
+      "tooLargeServer": "GPX files are limited to 10 MB.",
+      "invalid": "This doesn't look like a usable GPX course.",
+      "generic": "The upload failed. Check your connection and try again."
+    }
+  },
+  "dem": {
+    "pending": "Fetching terrain data",
+    "ready": "Terrain data ready",
+    "unavailable": "GPX elevation only"
+  },
+  "detail": {
+    "back": "All courses",
+    "eyebrow": "Course",
+    "rename": "Rename",
+    "renameLabel": "Course name",
+    "renameSave": "Save",
+    "renameCancel": "Cancel",
+    "renameError": "Use 1 to 100 characters.",
+    "delete": "Delete course",
+    "stats": {
+      "label": "Course summary",
+      "distance": "Distance",
+      "gain": "D+",
+      "loss": "D-",
+      "highest": "Highest point",
+      "lowest": "Lowest point",
+      "segments": "Segments"
+    },
+    "demReadyAnnouncement": "Terrain data is ready. Elevation now comes from the terrain model."
+  },
+  "save": {
+    "saved": "All changes saved",
+    "unsaved": "Unsaved changes",
+    "saving": "Saving…",
+    "error": "Couldn't save your changes",
+    "retry": "Retry"
+  },
+  "delete": {
+    "title": "Delete “{{name}}”?",
+    "description": "The course, its splits and settings are removed for good. Predictions you exported stay on your device.",
+    "confirm": "Delete course",
+    "deleting": "Deleting…",
+    "cancel": "Keep it"
+  },
+  "map": {
+    "label": "Course map",
+    "loading": "Loading map…",
+    "unavailable": "The map can't be shown in this browser (WebGL is off or unsupported). The profile and splits below still work.",
+    "terrainOn": "3D terrain",
+    "terrainOff": "Flat map",
+    "terrainToggle": "Show 3D terrain",
+    "fit": "Fit the course",
+    "start": "Start",
+    "finish": "Finish",
+    "startFinish": "Start / finish",
+    "legend": "Gradient",
+    "legendLabel": "Track colour by gradient (uphill or downhill)"
+  },
+  "grade": {
+    "0": "< 5%",
+    "1": "5–10%",
+    "2": "10–15%",
+    "3": "15–20%",
+    "4": "20–30%",
+    "5": "> 30%"
+  },
+  "elevation": {
+    "title": "Elevation",
+    "description": "Which elevation the D+/D- and predictions use.",
+    "source": "Elevation source",
+    "dem": "Terrain model",
+    "demHint": "Ground elevation from a ~30 m terrain model. Closest to official D+.",
+    "gpx": "GPX file",
+    "gpxHint": "As recorded in the file. Often inflated by GPS or barometer noise.",
+    "demPending": "Fetching terrain data for this course… It switches over automatically.",
+    "demUnavailable": "The terrain model doesn't cover this course{{coverage}}, so the GPX elevation is used.",
+    "coverage": " (only {{value}} of it)",
+    "noElevation": "No elevation",
+    "smoothing": "Smoothing",
+    "smoothingValue": "{{value}} m",
+    "smoothingHint": "Climbs and descents smaller than this are ignored, which filters out noise.",
+    "estimated": "Estimated here until saved",
+    "gainLoss": "D+ {{gain}} · D- {{loss}}"
+  },
+  "profile": {
+    "title": "Profile and splits",
+    "description": "Click the profile to add a split, drag a split to move it, right-click it or press Delete to remove it.",
+    "chartLabel": "Elevation profile",
+    "summary": "Elevation profile of {{distance}}, from {{lowest}} to {{highest}}, with {{count}} segments.",
+    "loading": "Loading profile…",
+    "noElevation": "This course has no elevation yet. The profile appears once the terrain data is ready.",
+    "segment": "Segment {{n}}",
+    "split": "Split {{n}} at {{km}}",
+    "splitHint": "Arrow keys move it by 100 m (Shift: 1 km). Delete removes it.",
+    "tooltip": {
+      "distance": "Distance",
+      "elevation": "Elevation",
+      "grade": "Gradient",
+      "segment": "Segment"
+    },
+    "legend": {
+      "segments": "Alternate shading marks the segments",
+      "alt": "{{source}} (dashed)"
+    }
+  },
+  "tools": {
+    "label": "Split tools",
+    "waypoints": "Use GPX waypoints",
+    "waypointsCount": "Use GPX waypoints ({{count}})",
+    "noWaypoints": "This GPX has no waypoints",
+    "even": "Split every",
+    "evenUnit": "km",
+    "evenApply": "Apply",
+    "evenLabel": "Split every N kilometres",
+    "addAt": "Add a split at",
+    "addAtLabel": "Distance of the new split, in km",
+    "add": "Add",
+    "undo": "Undo",
+    "redo": "Redo",
+    "clear": "Clear splits",
+    "splits": "Splits",
+    "noSplits": "No splits: the whole course is one segment.",
+    "removeSplit": "Remove the split at {{km}}",
+    "added": "Split added at {{km}}.",
+    "removed": "Split at {{km}} removed.",
+    "moved": "Split moved to {{km}}.",
+    "replaced_one": "{{count}} split set.",
+    "replaced_other": "{{count}} splits set.",
+    "cleared": "All splits removed.",
+    "undone": "Undone.",
+    "redone": "Redone.",
+    "errors": {
+      "outside": "Enter a distance between 0 and {{total}}.",
+      "tooClose": "Splits need at least 200 m between them and from the start and finish.",
+      "tooMany": "A course can have at most 200 splits.",
+      "even": "Enter a step between 0.5 and {{total}} km."
+    }
+  },
+  "segments": {
+    "title": "Segments and prediction",
+    "description": "D+/D- per segment for the chosen elevation source. Predict to add your times.",
+    "startTime": "Start time",
+    "predict": "Predict my times",
+    "predicting": "Predicting…",
+    "repredict": "Update prediction",
+    "stale": "The splits or elevation settings changed since this prediction.",
+    "tableLabel": "Segments",
+    "columns": {
+      "segment": "Segment",
+      "to": "To",
+      "distance": "Distance",
+      "gain": "D+",
+      "loss": "D-",
+      "time": "Time",
+      "pace": "Pace",
+      "cumulative": "Cumulative",
+      "clock": "Time of day"
+    },
+    "total": "Total",
+    "finish": "Finish",
+    "kmLabel": "km {{km}}",
+    "nextDay": "+{{count}} d",
+    "nextDayLabel": "{{count}} day later",
+    "notPredicted": "Not predicted yet",
+    "summary": {
+      "finish": "Predicted finish time",
+      "arrival": "Arrival",
+      "pace": "Average pace",
+      "effort": "Segments"
+    },
+    "chart": "Cumulative time",
+    "chartLabel": "Predicted cumulative time along the course",
+    "chartSummary": "Predicted cumulative time reaches {{total}} at {{distance}}.",
+    "exportCsv": "Download CSV",
+    "print": "Print pace card",
+    "disclaimer": "The total is the sum of the segment predictions. They extrapolate from the races your model learned from, and don't know about weather, terrain familiarity or how you feel on the day.",
+    "noModel": {
+      "title": "Train a model to predict this course",
+      "description": "Predictions come from a model trained on your own results. Claim at least 3 of your races and train it; it takes about a minute.",
+      "action": "Train my model"
+    },
+    "staleModel": {
+      "title": "Your model needs retraining",
+      "description": "It was trained with an older version of MLTrail. Retrain it to predict this course.",
+      "action": "Retrain my model"
+    },
+    "csv": {
+      "segment": "segment",
+      "from_km": "from_km",
+      "to_km": "to_km",
+      "to_name": "to",
+      "distance_km": "distance_km",
+      "gain_m": "gain_m",
+      "loss_m": "loss_m",
+      "time": "time",
+      "pace_per_km": "pace_per_km",
+      "cumulative": "cumulative",
+      "time_of_day": "time_of_day"
+    }
+  },
+  "paceCard": {
+    "title": "Pace card",
+    "start": "Start {{time}}",
+    "total": "Predicted finish {{time}}"
+  }
+}
