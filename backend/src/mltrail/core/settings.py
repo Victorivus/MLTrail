@@ -2,7 +2,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, PostgresDsn, SecretStr
+from pydantic import Field, HttpUrl, PostgresDsn, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +31,14 @@ class Settings(BaseSettings):
     cookie_secure: bool = True
     # Terrain tiles (~26 MB each) are downloaded once and kept here.
     dem_cache_dir: Path = Path("/var/cache/mltrail/dem")
+    # LiveTrail ingestion (docs/refactor/04-data.md, Ingestion). The User-Agent names the app
+    # and this URL so LiveTrail's operators can reach us.
+    livetrail_contact_url: HttpUrl = HttpUrl("https://github.com/Victorivus/MLTrail")
+    # One limiter shared by every ingestion job of a worker process.
+    livetrail_requests_per_second: float = Field(default=1.0, gt=0, le=10)
+    livetrail_timeout_seconds: float = Field(default=20.0, gt=0, le=120)
+    # The worker enqueues a catalog sync when none ran in the last 24 h.
+    ingestion_daily_sync: bool = True
 
     @property
     def session_cookie(self) -> str:

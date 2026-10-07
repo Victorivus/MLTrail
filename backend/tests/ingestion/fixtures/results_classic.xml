@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<d course="classic">
+  <l n="1" doss="5" nom="SIMON AYMERICH" prenom="Andreu" cat="MA30H">
+    <p idpt="00" h="06:00:13" /><p idpt="21" h="08:00:00" /><p idpt="23" h="10:30:00" /><p idpt="110" h="12:00:00" />
+  </l>
+  <l n="2" doss="14" nom="ARSÉNIO" prenom="Miguel" cat="SE F">
+    <p idpt="00" h="06:00:13" /><p idpt="21" h="08:30:00" /><p idpt="110" h="13:00:00" />
+  </l>
+  <l n="3" doss="17" nom="GREEN &amp; CO" prenom="Tyler" cat="">
+    <p idpt="00" h="06:00:13" /><p idpt="21" h="09:00:00" /><p idpt="23" h="11:59:00" /><p idpt="110" h="01:30:00" />
+  </l>
+  <l n="" doss="18" nom="BUTACI" prenom="Raul" cat="V1 Mx">
+    <p idpt="00" h="06:00:13" /><p idpt="21" h="10:00:00" /><p idpt="23" h="" />
+  </l>
+  <l n="" doss="20" nom="NOBODY" prenom="Ann" cat="" />
+</d>
