@@ -1,0 +1,51 @@
+# MLTrail web: serves the SPA from /srv and proxies /api to the API container.
+#
+#   SITE_ADDRESS   ":8080" (default, plain HTTP behind something else) or a
+#                  domain like "mltrail.example.com" for automatic HTTPS.
+#   API_UPSTREAM   "api:8000" by default.
+#
+# Runs unprivileged on 8080/8443 (map host 80/443 to these); ACME HTTP-01
+# challenges are answered on http_port. Certificates live in /data (a volume).
+{
+	admin off
+	http_port 8080
+	https_port 8443
+}
+
+{$SITE_ADDRESS::8080} {
+	encode zstd gzip
+
+	# docs/refactor/07-security.md "HTTP hardening". `defer` so the API's
+	# own headers can't override these.
+	header {
+		defer
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://tiles.openfreemap.org https://s3.amazonaws.com; connect-src 'self' https://tiles.openfreemap.org https://s3.amazonaws.com; worker-src 'self' blob:; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+	}
+
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:api:8000}
+	}
+
+	# Content-hashed bundles: cache forever. No SPA fallback here, so a stale
+	# chunk URL is a real 404 instead of index.html cached for a year.
+	handle /assets/* {
+		root * /srv
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Everything else: real files (favicon, theme-init.js) or the SPA shell.
+	# Always revalidated, so a deploy is picked up on the next navigation.
+	handle {
+		root * /srv
+		header Cache-Control "no-cache"
+		try_files {path} /index.html
+		file_server
+	}
+}
