@@ -368,3 +368,74 @@ class Model(Base):
     created_at: Mapped[datetime] = _created_at()
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+# --- Ingestion (see 04, Ingestion) --------------------------------------------------------
+
+
+class IngestionKind(enum.StrEnum):
+    SYNC_CATALOG = "sync_catalog"
+    IMPORT_RACE = "import_race"
+    BACKFILL_CATEGORIES = "backfill_categories"
+
+
+class RunStatus(enum.StrEnum):
+    QUEUED = "queued"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+    CANCELLED = "cancelled"
+
+
+class IngestionRun(Base):
+    """A LiveTrail ingestion job and its outcome. Also the queue the worker claims from."""
+
+    __tablename__ = "ingestion_runs"
+    __table_args__ = (
+        Index("ingestion_runs_queue", "created_at", postgresql_where=text("status = 'queued'")),
+        # At most one ingestion job at a time, across every worker: they share LiveTrail.
+        Index(
+            "ingestion_runs_one_running",
+            text("(true)"),
+            unique=True,
+            postgresql_where=text("status = 'running'"),
+        ),
+        # The same job is never queued twice (e.g. a race found by two catalog syncs).
+        Index(
+            "ingestion_runs_one_inflight",
+            "kind",
+            "params",
+            unique=True,
+            postgresql_where=text("status IN ('queued', 'running')"),
+        ),
+        Index("ingestion_runs_created", text("created_at DESC")),
+        # Per-user daily import limit.
+        Index("ingestion_runs_user_created", "created_by", "created_at"),
+    )
+
+    id: Mapped[int] = _identity_pk()
+    kind: Mapped[IngestionKind] = mapped_column(_pg_enum(IngestionKind, "ingestion_kind"))
+    params: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    status: Mapped[RunStatus] = mapped_column(
+        _pg_enum(RunStatus, "ingestion_status"), server_default=RunStatus.QUEUED.value
+    )
+    progress: Mapped[float | None] = mapped_column(REAL)
+    message: Mapped[str | None] = mapped_column(Text)
+    counters: Mapped[dict[str, int]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    # Non-fatal problems (a race that failed to parse, a bib LiveTrail refused), capped.
+    errors: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    # Why the run failed; user-safe, the stack trace goes to the logs.
+    error: Mapped[str | None] = mapped_column(Text)
+    # What the run produced, e.g. {"race_id": 12} for an import.
+    result: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # Where a long job resumes after a restart (a backfill's last bib).
+    state: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    cancel_requested: Mapped[bool] = mapped_column(Boolean, server_default=text("false"))
+    attempts: Mapped[int] = mapped_column(SmallInteger, server_default=text("0"))
+    # NULL for runs the worker scheduled itself.
+    created_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _created_at()
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Written with progress; a running job without one for a while was abandoned.
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

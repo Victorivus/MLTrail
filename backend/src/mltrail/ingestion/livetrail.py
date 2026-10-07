@@ -39,8 +39,10 @@ BASE_URL = f"https://{HOST}"
 # Codes seen in 12 years of LiveTrail data: events are lowercase words joined by hyphens
 # (an underscore would be ambiguous in "/histo/{event}_{year}"), races may also use
 # upper case and underscores ("25km_1", "100MILE"), bibs are digits (letters allowed).
-_EVENT_CODE = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?")
-_RACE_CODE = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9_-]{0,38}[A-Za-z0-9])?")
+EVENT_CODE_PATTERN = r"[a-z0-9](?:[a-z0-9-]{0,48}[a-z0-9])?"
+RACE_CODE_PATTERN = r"[A-Za-z0-9](?:[A-Za-z0-9_-]{0,38}[A-Za-z0-9])?"
+_EVENT_CODE = re.compile(EVENT_CODE_PATTERN)
+_RACE_CODE = re.compile(RACE_CODE_PATTERN)
 _BIB = re.compile(r"[A-Za-z0-9]{1,12}")
 MIN_YEAR, MAX_YEAR = 1990, 2100
 
