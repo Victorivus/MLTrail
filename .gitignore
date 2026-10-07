@@ -27,6 +27,9 @@ examples/*.ipynb
 !front/pages/*
 !scripts/
 !scripts/*
+!docs/
+!docs/refactor/
+!docs/refactor/*
 !data/
 !data/csv/
 !data/csv/transgrancanaria/
