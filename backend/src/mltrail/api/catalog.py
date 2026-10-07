@@ -290,6 +290,9 @@ class SearchHit(Schema):
     event: EventOut
     race_id: int
     race_name: str
+    race_start_at: datetime | None
+    distance_km: float | None
+    elevation_gain_m: int | None
 
 
 class SearchResults(Schema):
@@ -316,6 +319,9 @@ def search_results(
                 event=EventOut.model_validate(event),
                 race_id=race.id,
                 race_name=race.name,
+                race_start_at=race.start_at,
+                distance_km=_km(race.distance_km),
+                elevation_gain_m=race.elevation_gain_m,
             )
             for result, race, event, _ in rows
         ]

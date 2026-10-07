@@ -152,3 +152,23 @@ def test_user_list(admin_csrf: str, client: TestClient, db_session: Session) -> 
 
     assert [u["username"] for u in users] == ["ben", "root"]
     assert "password_hash" not in users[0]
+
+
+def test_list_and_revoke_invites(
+    app: FastAPI, admin_csrf: str, client: TestClient, db_session: Session
+) -> None:
+    token = invite(client, admin_csrf)
+    listed = client.get("/api/admin/invites").json()["items"]
+    assert [i["email"] for i in listed] == ["carla@example.com"]
+    assert token not in str(listed)
+
+    response = client.delete(
+        f"/api/admin/invites/{listed[0]['id']}", headers={"X-CSRF-Token": admin_csrf}
+    )
+
+    assert response.status_code == 204
+    with TestClient(app) as newcomer:
+        accepted = newcomer.post(
+            f"/api/invites/{token}/accept", json={"username": "carla", "password": NEW_PASSWORD}
+        )
+    assert accepted.status_code == 404

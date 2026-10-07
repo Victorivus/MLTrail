@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Response
-from pydantic import Field
+from pydantic import ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 
@@ -33,6 +33,7 @@ class MyResult(Schema):
     event: EventOut
     race_id: int
     race_name: str
+    race_start_at: datetime | None
     distance_km: float | None
     elevation_gain_m: int | None
 
@@ -67,6 +68,7 @@ def _my_results(db: SessionDep, user_id: int, result_id: int | None = None) -> l
             event=EventOut.model_validate(event),
             race_id=race.id,
             race_name=race.name,
+            race_start_at=race.start_at,
             distance_km=float(race.distance_km) if race.distance_km is not None else None,
             elevation_gain_m=race.elevation_gain_m,
         )
@@ -121,20 +123,35 @@ def unclaim(result_id: int, auth: AuthDep, db: SessionDep) -> None:
     db.delete(claim)
 
 
+class ModelMetrics(Schema):
+    """Hold-out quality of a trained model. Errors are per leg (segment), in seconds."""
+
+    model_config = ConfigDict(extra="allow")
+
+    holdout_mae_seconds: float | None = None
+    holdout_r2: float | None = None
+    n_train: int | None = None
+    n_test: int | None = None
+    cv_explained_variance: float | None = None
+    duration_seconds: float | None = None
+
+
 class ModelOut(Schema):
     """A model version. The artifact itself is never returned."""
 
     id: uuid.UUID
+    # "stale" whenever a succeeded model can't be used with this version of the app.
     status: ModelStatus
     is_active: bool
-    # False when the app's ML libraries changed since training: retrain to use it.
     is_usable: bool
+    # The user asked to stop a running training; it stops at the next checkpoint.
+    cancel_requested: bool
     progress: float | None
     progress_message: str | None
     error: str | None
     algorithm: str
     hyperparams: dict[str, Any] | None
-    metrics: dict[str, Any] | None
+    metrics: ModelMetrics | None
     training_result_count: int
     created_at: datetime
     started_at: datetime | None
@@ -142,18 +159,24 @@ class ModelOut(Schema):
 
 
 def _model_out(model: Model) -> ModelOut:
+    usable = model.status is ModelStatus.SUCCEEDED and artifacts.is_compatible(
+        model.library_versions
+    )
+    status = (
+        ModelStatus.STALE if model.status is ModelStatus.SUCCEEDED and not usable else model.status
+    )
     return ModelOut(
         id=model.id,
-        status=model.status,
+        status=status,
         is_active=model.is_active,
-        is_usable=model.status is ModelStatus.SUCCEEDED
-        and artifacts.is_compatible(model.library_versions),
+        is_usable=usable,
+        cancel_requested=model.cancel_requested,
         progress=model.progress,
         progress_message=model.progress_message,
         error=model.error,
         algorithm=model.algorithm,
         hyperparams=model.hyperparams,
-        metrics=model.metrics,
+        metrics=ModelMetrics.model_validate(model.metrics) if model.metrics else None,
         training_result_count=len(model.training_set),
         created_at=model.created_at,
         started_at=model.started_at,
@@ -165,7 +188,7 @@ class ModelList(Schema):
     items: list[ModelOut]
 
 
-@router.get("/models")
+@router.get("/models", description="Newest first.")
 def list_models(auth: AuthDep, db: SessionDep) -> ModelList:
     return ModelList(items=[_model_out(m) for m in registry.list_models(db, user_id=auth.user.id)])
 

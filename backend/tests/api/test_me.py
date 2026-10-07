@@ -284,3 +284,27 @@ def test_worker_records_failures(
     db_session.refresh(model)
     assert model is not None and model.status is ModelStatus.FAILED
     assert model.error is not None and "Not enough race legs" in model.error
+
+
+def test_models_from_older_libraries_read_as_stale(
+    client: TestClient, db_session: Session, csrf: str
+) -> None:
+    user_id = client.get("/api/auth/me").json()["id"]
+    db_session.add(
+        Model(
+            user_id=user_id,
+            status=ModelStatus.SUCCEEDED,
+            is_active=True,
+            algorithm="gbr",
+            feature_schema_version=1,
+            training_set=[],
+            library_versions={"sklearn": "1.6.1", "skops": "0.16.0"},
+            metrics={"holdout_mae_seconds": 600.0, "n_train": 10},
+        )
+    )
+    db_session.flush()
+
+    model = client.get("/api/me/models").json()["items"][0]
+
+    assert model["status"] == "stale" and model["is_usable"] is False
+    assert model["metrics"]["holdout_mae_seconds"] == 600.0
