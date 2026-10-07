@@ -833,7 +833,8 @@ function generate(def: RaceDef, event: EventDef): Generated {
     elevation_loss_m: points.at(-1)?.elevation_loss_m ?? null,
     start_at: def.startAt,
     time_zone: def.timeZone,
-    is_coherent: def.isCoherent ?? (def.id % 5 === 0 ? false : true),
+    // Null without splits; every fifth race has garbled passages.
+    is_coherent: def.runners === 0 ? null : (def.isCoherent ?? def.id % 5 !== 0),
     control_points: points,
   };
   const results: RaceResults = {
@@ -962,6 +963,9 @@ function objective(race: Generated, finishSeconds: number): ObjectiveOut | null 
   const meanPaces = legPaces(points, mean, false);
   const meanNorm = legPaces(points, mean, true);
   const r = results.runners;
+  // As the API does: the reference runner's splits scaled to end exactly at the target.
+  const refFinish = refRow[points.length - 1] ?? 0;
+  const scale = refFinish > 0 ? finishSeconds / refFinish : 1;
   return {
     race_id: detail.id,
     finish_seconds: finishSeconds,
@@ -977,6 +981,7 @@ function objective(race: Generated, finishSeconds: number): ObjectiveOut | null 
     control_points: points.map((point, cp) => ({
       control_point_id: point.id,
       elapsed_seconds: refRow[cp]!,
+      target_elapsed_seconds: Math.round(refRow[cp]! * scale),
       pace_seconds_per_km: paces[cp] ?? null,
       normalised_pace: norm[cp] ?? null,
       mean_elapsed_seconds: Math.round(mean[cp]!),
@@ -1126,13 +1131,24 @@ export function createRacesHandlers(state: MockState, tools: MockTools) {
       return response(200).json({ items, next_cursor: next });
     }),
 
+    http.get("/api/events/years", async ({ request, response }) => {
+      await track(request);
+      if (!state.loggedIn) return response.untyped(unauthorized());
+      const counts = new Map<number, number>();
+      for (const event of events) counts.set(event.year, (counts.get(event.year) ?? 0) + 1);
+      const items = [...counts]
+        .sort(([a], [b]) => b - a)
+        .map(([year, count]) => ({ year, events: count }));
+      return response(200).json({ items });
+    }),
+
     http.get("/api/events/{event_id}", async ({ request, params, response }) => {
       await track(request);
       if (!state.loggedIn) return response.untyped(unauthorized());
       const event = events.find((e) => e.id === Number(params.event_id));
       if (!event) return response.untyped(notFound());
       const races: RaceSummary[] = event.races.map((def) => {
-        const { results } = findRace(def.id)!;
+        const { results, detail } = findRace(def.id)!;
         return {
           id: def.id,
           code: def.code,
@@ -1141,6 +1157,8 @@ export function createRacesHandlers(state: MockState, tools: MockTools) {
           elevation_gain_m: def.gainM,
           elevation_loss_m: def.gainM,
           start_at: def.startAt,
+          time_zone: def.timeZone,
+          is_coherent: detail.is_coherent,
           runners: results.runners.id.length,
           finishers: results.runners.status.filter((status) => status === "finished").length,
         };
