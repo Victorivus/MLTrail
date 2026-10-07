@@ -5,7 +5,10 @@ description = "MLTrail web API and worker"
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.0",
+    "defusedxml>=0.7.1",
     "fastapi>=0.142.3",
+    "numpy>=2.5.3",
+    "pandas>=3.0.6",
     "psycopg[binary]>=3.3.6",
     "pwdlib[argon2,bcrypt]>=0.3.1",
     "pydantic-settings>=2.15.0",
@@ -40,6 +43,56 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
 strict = true
 plugins = ["pydantic.mypy"]
 
+[tool.importlinter]
+root_package = "mltrail"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "domain is pure: nothing else from mltrail, no frameworks or I/O"
+type = "forbidden"
+source_modules = ["mltrail.domain"]
+# List every other top-level package here as it is added.
+forbidden_modules = [
+    "mltrail.accounts",
+    "mltrail.api",
+    "mltrail.catalog",
+    "mltrail.cli",
+    "mltrail.core",
+    "mltrail.db",
+    "mltrail.ingestion",
+    "mltrail.terrain",
+    "fastapi",
+    "starlette",
+    "sqlalchemy",
+    "psycopg",
+    "httpx",
+    "urllib",
+    "http",
+    "socket",
+    "os",
+    "pathlib",
+    "shutil",
+    "tempfile",
+    "io",
+]
+# Third-party libraries (pandas, numpy) import some of these internally; only direct
+# imports from the domain count.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "nothing imports the API layer"
+type = "forbidden"
+source_modules = [
+    "mltrail.accounts",
+    "mltrail.catalog",
+    "mltrail.core",
+    "mltrail.db",
+    "mltrail.domain",
+    "mltrail.ingestion",
+    "mltrail.terrain",
+]
+forbidden_modules = ["mltrail.api"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra --strict-markers"
@@ -53,7 +106,10 @@ filterwarnings = [
 [dependency-groups]
 dev = [
     "httpx2>=2.13.1",
+    "import-linter>=2.15",
     "mypy>=2.4.0",
+    "pandas-stubs>=3.0.5.260914",
     "pytest>=9.1.1",
     "ruff>=0.16.10",
+    "types-defusedxml>=0.7.0.20260504",
 ]
