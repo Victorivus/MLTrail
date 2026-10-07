@@ -1,12 +1,15 @@
-"""The training worker: `mltrail worker` (docs/refactor/03-models-and-ml.md, Lifecycle).
+"""The worker: `mltrail worker` (docs/refactor/03-models-and-ml.md, Lifecycle; 04, Ingestion).
 
-Runs outside the API so training never competes with requests. One job at a time; the
-scikit-learn search uses `n_jobs` cores, leaving the rest to the API and database.
+Runs outside the API so training and ingestion never compete with requests. Three queues:
+trainings (one at a time; the scikit-learn search uses `n_jobs` cores, leaving the rest to
+the API and database), DEM elevations for uploaded courses, and LiveTrail ingestion runs
+(one at a time, in a thread of their own, since they mostly wait on the rate limiter).
 """
 
 import os
 import signal
 import threading
+import time
 import uuid
 from datetime import timedelta
 from types import FrameType
@@ -18,6 +21,9 @@ from mltrail.courses import service as courses
 from mltrail.db.models import DemStatus, ModelStatus
 from mltrail.domain.dem import TileProvider
 from mltrail.domain.exceptions import DomainError
+from mltrail.ingestion import runs
+from mltrail.ingestion.jobs import execute
+from mltrail.ingestion.livetrail import LiveTrailClient
 from mltrail.ml import registry
 from mltrail.ml.training import Cancelled, TimedOut, train
 
@@ -25,6 +31,8 @@ log = structlog.get_logger(__name__)
 
 TIMEOUT = timedelta(minutes=15)
 POLL_SECONDS = 2.0
+UPKEEP_SECONDS = 60.0
+STOP_GRACE_SECONDS = 90.0
 
 
 def default_n_jobs() -> int:
@@ -114,7 +122,85 @@ def run_dem_one(factory: sessionmaker[Session], tiles: TileProvider) -> bool:
     return True
 
 
-def run_forever(factory: sessionmaker[Session], *, n_jobs: int, tiles: TileProvider) -> None:
+class IngestionRunner:
+    """Runs LiveTrail ingestion jobs one at a time, beside training and DEM jobs.
+
+    Ingestion mostly waits on the rate limiter, so a job runs in its own thread: a two-hour
+    category backfill never holds up a user's training. Without ``threaded`` (tests, the
+    CLI's ``--inline``) a claimed job runs to completion in the caller's thread.
+    """
+
+    def __init__(
+        self,
+        factory: sessionmaker[Session],
+        client: LiveTrailClient,
+        *,
+        stop: threading.Event,
+        daily_sync: bool = True,
+        threaded: bool = True,
+    ) -> None:
+        self.factory = factory
+        self.client = client
+        self.stop = stop
+        self.daily_sync = daily_sync
+        self.threaded = threaded
+        self._thread: threading.Thread | None = None
+        self._last_upkeep = float("-inf")
+
+    @property
+    def busy(self) -> bool:
+        return self._thread is not None and self._thread.is_alive()
+
+    def upkeep(self, *, now: float | None = None) -> None:
+        """Requeue runs whose worker died, and queue the daily catalog sync (once a minute)."""
+        now = time.monotonic() if now is None else now
+        if now - self._last_upkeep < UPKEEP_SECONDS:
+            return
+        self._last_upkeep = now
+        with self.factory.begin() as db:
+            recovered = runs.recover_abandoned(db)
+            scheduled = runs.schedule_daily_sync(db) if self.daily_sync else None
+        if recovered:
+            log.warning("ingestion_runs_recovered", count=recovered)
+        if scheduled is not None:
+            log.info("daily_sync_queued", run_id=scheduled.id)
+
+    def poll(self) -> bool:
+        """Start the next queued ingestion run unless one is running. True if one started."""
+        if self.busy or self.stop.is_set():
+            return False
+        with self.factory.begin() as db:
+            run = runs.claim(db)
+            run_id = run.id if run is not None else None
+        if run_id is None:
+            return False
+        if not self.threaded:
+            execute(self.factory, self.client, run_id, should_stop=self.stop.is_set)
+            return True
+        self._thread = threading.Thread(
+            target=execute,
+            args=(self.factory, self.client, run_id),
+            kwargs={"should_stop": self.stop.is_set},
+            name=f"ingestion-{run_id}",
+            daemon=True,
+        )
+        self._thread.start()
+        return True
+
+    def join(self, timeout: float) -> None:
+        """Wait for the running job to reach a checkpoint and requeue itself."""
+        if self._thread is not None:
+            self._thread.join(timeout)
+
+
+def run_forever(
+    factory: sessionmaker[Session],
+    *,
+    n_jobs: int,
+    tiles: TileProvider,
+    livetrail: LiveTrailClient,
+    daily_sync: bool = True,
+) -> None:
     stop = threading.Event()
 
     def request_stop(signum: int, frame: FrameType | None) -> None:
@@ -126,9 +212,17 @@ def run_forever(factory: sessionmaker[Session], *, n_jobs: int, tiles: TileProvi
     with factory.begin() as db:
         abandoned = registry.fail_abandoned(db, older_than=TIMEOUT + timedelta(minutes=5))
     log.info("worker_started", n_jobs=n_jobs, abandoned_runs_failed=abandoned)
-    while not stop.is_set():
-        # Run both queues each round, so a long training never starves terrain jobs for long.
-        trained = run_one(factory, n_jobs=n_jobs)
-        elevated = run_dem_one(factory, tiles)
-        if not (trained or elevated):
-            stop.wait(POLL_SECONDS)
+    ingestion = IngestionRunner(factory, livetrail, stop=stop, daily_sync=daily_sync)
+    try:
+        while not stop.is_set():
+            ingestion.upkeep()
+            ingested = ingestion.poll()
+            # Run both queues each round, so a long training never starves terrain jobs.
+            trained = run_one(factory, n_jobs=n_jobs)
+            elevated = run_dem_one(factory, tiles)
+            if not (trained or elevated or ingested):
+                stop.wait(POLL_SECONDS)
+    finally:
+        # A job stops at its next checkpoint (one LiveTrail request away) and is requeued;
+        # one that doesn't in time is requeued by the next worker's upkeep.
+        ingestion.join(timeout=STOP_GRACE_SECONDS)

@@ -1,4 +1,4 @@
-"""Operator commands: `mltrail create-user …` (inside the api container or with uv run)."""
+"""Operator commands: `mltrail create-user …`, `mltrail import-race …` (in a container)."""
 
 import argparse
 import getpass
@@ -14,8 +14,11 @@ from mltrail.api.schemas import Username
 from mltrail.core.passwords import hash_password, password_problem
 from mltrail.core.settings import Settings
 from mltrail.db.engine import make_engine
-from mltrail.db.models import User, UserRole
+from mltrail.db.models import IngestionKind, User, UserRole
 from mltrail.db.session import make_session_factory
+from mltrail.ingestion import runs
+from mltrail.ingestion.livetrail import client_from_settings
+from mltrail.ingestion.params import BackfillParams, ImportRaceParams, JobParams, SyncCatalogParams
 from mltrail.ingestion.sqlite_import import import_sqlite, iter_legacy_event_ids, open_readonly
 
 
@@ -86,14 +89,81 @@ def worker(args: argparse.Namespace) -> None:
     settings = Settings()
     configure_logging(settings.log_level, json=settings.log_json)
     engine = make_engine(settings)
+    livetrail = client_from_settings(settings)
     try:
         run_forever(
             make_session_factory(engine),
             n_jobs=args.n_jobs or default_n_jobs(),
             tiles=TileCache(settings.dem_cache_dir),
+            livetrail=livetrail,
+            daily_sync=settings.ingestion_daily_sync,
         )
     finally:
+        livetrail.close()
         engine.dispose()
+
+
+def _ingest(kind: IngestionKind, params: JobParams, *, inline: bool) -> None:
+    """Queue an ingestion run for the worker, or run it here and now (``--inline``)."""
+    settings = Settings()
+    engine = make_engine(settings)
+    factory = make_session_factory(engine)
+    try:
+        with factory.begin() as db:
+            run, created = runs.enqueue(db, kind, params.model_dump())
+            run_id = run.id
+        if not created:
+            print(f"The same job is already queued or running (run {run_id}).")
+            return
+        if not inline:
+            print(f"Queued run {run_id}; the worker will run it.")
+            return
+        from mltrail.core.logging import configure_logging
+        from mltrail.ingestion.jobs import execute
+
+        configure_logging(settings.log_level, json=settings.log_json)
+        with factory.begin() as db:
+            claimed = runs.claim(db, run_id)
+        if claimed is None:
+            sys.exit(f"Another ingestion run is in progress; run {run_id} stays queued.")
+        client = client_from_settings(settings)
+        try:
+            status = execute(factory, client, run_id)
+        finally:
+            client.close()
+        with factory.begin() as db:
+            done = runs.get(db, run_id)
+            print(f"Run {run_id}: {status.value}. {done.message or ''}".strip())
+            for name, value in sorted(done.counters.items()):
+                print(f"  {name}: {value}")
+            if done.error:
+                sys.exit(done.error)
+    finally:
+        engine.dispose()
+
+
+def _params(model: type[JobParams], **values: object) -> JobParams:
+    try:
+        return model.model_validate(values)
+    except ValidationError as exc:
+        sys.exit("; ".join(f"{'.'.join(map(str, e['loc']))}: {e['msg']}" for e in exc.errors()))
+
+
+def import_race(args: argparse.Namespace) -> None:
+    params = _params(
+        ImportRaceParams, event_code=args.event_code, year=args.year, race_code=args.race_code
+    )
+    _ingest(IngestionKind.IMPORT_RACE, params, inline=args.inline)
+
+
+def sync_catalog(args: argparse.Namespace) -> None:
+    params = _params(SyncCatalogParams, probe_current_year=not args.no_probe)
+    _ingest(IngestionKind.SYNC_CATALOG, params, inline=args.inline)
+
+
+def backfill(args: argparse.Namespace) -> None:
+    params = _params(BackfillParams, race_id=args.race_id)
+    _ingest(IngestionKind.BACKFILL_CATEGORIES, params, inline=args.inline)
 
 
 def openapi(args: argparse.Namespace) -> None:
@@ -139,6 +209,27 @@ def main(argv: list[str] | None = None) -> None:
         "--n-jobs", type=int, default=None, help="Cores for training (default: all but two)."
     )
     work.set_defaults(handler=worker)
+    inline_help = "Run it in this process now instead of queueing it for the worker."
+    one = commands.add_parser("import-race", help="Import (or re-import) a LiveTrail race.")
+    one.add_argument("event_code")
+    one.add_argument("year", type=int)
+    one.add_argument("race_code")
+    one.add_argument("--inline", action="store_true", help=inline_help)
+    one.set_defaults(handler=import_race)
+    sync = commands.add_parser(
+        "sync-catalog", help="Find new LiveTrail editions and queue their races."
+    )
+    sync.add_argument(
+        "--no-probe", action="store_true", help="Skip probing for unarchived current-year editions."
+    )
+    sync.add_argument("--inline", action="store_true", help=inline_help)
+    sync.set_defaults(handler=sync_catalog)
+    fill = commands.add_parser(
+        "backfill", help="Recover missing categories of a race from LiveTrail's runner cards."
+    )
+    fill.add_argument("race_id", type=int)
+    fill.add_argument("--inline", action="store_true", help=inline_help)
+    fill.set_defaults(handler=backfill)
     commands.add_parser("openapi", help="Print the OpenAPI schema.").set_defaults(handler=openapi)
     args = parser.parse_args(argv)
     args.handler(args)

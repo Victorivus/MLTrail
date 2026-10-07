@@ -69,6 +69,8 @@ forbidden_modules = [
     "mltrail.core",
     "mltrail.db",
     "mltrail.ingestion",
+    "mltrail.jobs",
+    "mltrail.ml",
     "mltrail.terrain",
     "fastapi",
     "starlette",
@@ -98,9 +100,27 @@ source_modules = [
     "mltrail.db",
     "mltrail.domain",
     "mltrail.ingestion",
+    "mltrail.jobs",
     "mltrail.terrain",
 ]
 forbidden_modules = ["mltrail.api"]
+
+[[tool.importlinter.contracts]]
+name = "ingestion stands alone: not the worker, ML, accounts or the HTTP API"
+type = "forbidden"
+source_modules = ["mltrail.ingestion"]
+forbidden_modules = [
+    "mltrail.accounts",
+    "mltrail.api",
+    "mltrail.catalog",
+    "mltrail.cli",
+    "mltrail.courses",
+    "mltrail.jobs",
+    "mltrail.ml",
+    "mltrail.terrain",
+    "fastapi",
+    "starlette",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
