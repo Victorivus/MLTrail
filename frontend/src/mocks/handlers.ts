@@ -15,6 +15,10 @@ import { createOpenApiHttp } from "openapi-msw";
 
 import type { Problem, paths } from "@/lib/api/schema";
 
+import { createAdminHandlers } from "./areas/admin";
+import { createCoursesHandlers } from "./areas/courses";
+import { createMeHandlers } from "./areas/me";
+import { createRacesHandlers } from "./areas/races";
 import type { MockState } from "./state";
 
 const http = createOpenApiHttp<paths>();
@@ -34,6 +38,17 @@ function problem(status: number, title: string, extra: Partial<Problem> = {}): P
     request_id: `req-${Math.random().toString(16).slice(2, 10)}`,
     ...extra,
   };
+}
+
+/** What the per-area handler modules (src/mocks/areas/*) share with the auth handlers. */
+export interface MockTools {
+  http: typeof http;
+  track: (request: Request) => Promise<void>;
+  csrfOk: (request: Request) => boolean;
+  problem: typeof problem;
+  problemReply: typeof problemReply;
+  notAuthenticated: Problem;
+  badCsrf: Problem;
 }
 
 export interface HandlerOptions {
@@ -56,8 +71,23 @@ export function createHandlers(state: MockState, { latencyMs = 0 }: HandlerOptio
   const csrfOk = (request: Request) => request.headers.get("X-CSRF-Token") === state.me.csrf_token;
   const notAuthenticated = problem(401, "Not authenticated");
   const badCsrf = problem(403, "CSRF token missing or invalid");
+  const tools: MockTools = {
+    http,
+    track,
+    csrfOk,
+    problem,
+    problemReply,
+    notAuthenticated,
+    badCsrf,
+  };
 
   return [
+    // One module per feature area, each with its own in-memory data.
+    ...createRacesHandlers(state, tools),
+    ...createMeHandlers(state, tools),
+    ...createAdminHandlers(state, tools),
+    ...createCoursesHandlers(state, tools),
+
     http.get("/api/auth/me", async ({ request, response }) => {
       await track(request);
       if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
