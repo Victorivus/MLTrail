@@ -1,4 +1,4 @@
-import type { Me, Session } from "@/lib/api/schema";
+import type { Me, SessionOut as Session } from "@/lib/api/schema";
 
 /** The in-memory "server" the MSW handlers read and mutate. One per test / per dev page load. */
 export interface MockState {

@@ -96,6 +96,22 @@ def worker(args: argparse.Namespace) -> None:
         engine.dispose()
 
 
+def openapi(args: argparse.Namespace) -> None:
+    """Print the API schema (the front end's client is generated from it)."""
+    import json
+
+    from mltrail.api.app import create_app
+    from mltrail.core.settings import Environment
+
+    # The schema doesn't depend on configuration; placeholder values keep this offline.
+    settings = Settings(
+        environment=Environment.DEV,
+        database_url="postgresql://unused@localhost/unused",
+        session_secret="unused-only-the-schema-is-built-here",  # noqa: S106  a placeholder
+    )
+    print(json.dumps(create_app(settings).openapi(), indent=2, sort_keys=True))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="mltrail")
     commands = parser.add_subparsers(required=True)
@@ -123,5 +139,6 @@ def main(argv: list[str] | None = None) -> None:
         "--n-jobs", type=int, default=None, help="Cores for training (default: all but two)."
     )
     work.set_defaults(handler=worker)
+    commands.add_parser("openapi", help="Print the OpenAPI schema.").set_defaults(handler=openapi)
     args = parser.parse_args(argv)
     args.handler(args)

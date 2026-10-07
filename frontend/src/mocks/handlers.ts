@@ -21,6 +21,11 @@ const http = createOpenApiHttp<paths>();
 
 const PROBLEM = { headers: { "Content-Type": "application/problem+json" } };
 
+/** Problems are application/problem+json, which openapi-msw's typed `.json()` doesn't model. */
+function problemReply(status: number, body: Problem, headers: Record<string, string> = {}) {
+  return HttpResponse.json(body, { status, headers: { ...PROBLEM.headers, ...headers } });
+}
+
 function problem(status: number, title: string, extra: Partial<Problem> = {}): Problem {
   return {
     type: "about:blank",
@@ -55,7 +60,7 @@ export function createHandlers(state: MockState, { latencyMs = 0 }: HandlerOptio
   return [
     http.get("/api/auth/me", async ({ request, response }) => {
       await track(request);
-      if (!state.loggedIn) return response(401).json(notAuthenticated, PROBLEM);
+      if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
       return response(200).json(state.me);
     }),
 
@@ -63,9 +68,9 @@ export function createHandlers(state: MockState, { latencyMs = 0 }: HandlerOptio
       await track(request);
       const body = await request.json();
       if (body.username === "ratelimited") {
-        return response(429).json(problem(429, "Too many login attempts"), {
-          headers: { ...PROBLEM.headers, "Retry-After": "90" },
-        });
+        return response.untyped(
+          problemReply(429, problem(429, "Too many login attempts"), { "Retry-After": "90" }),
+        );
       }
       if (body.username === "boom") {
         // Undeclared in the contract on purpose: any endpoint can fail with a 500.
@@ -74,7 +79,7 @@ export function createHandlers(state: MockState, { latencyMs = 0 }: HandlerOptio
         );
       }
       if (body.password === "wrong") {
-        return response(401).json(problem(401, "Invalid username or password"), PROBLEM);
+        return response.untyped(problemReply(401, problem(401, "Invalid username or password")));
       }
       state.loggedIn = true;
       state.me = { ...state.me, username: body.username };
@@ -83,26 +88,28 @@ export function createHandlers(state: MockState, { latencyMs = 0 }: HandlerOptio
 
     http.post("/api/auth/logout", async ({ request, response }) => {
       await track(request);
-      if (!state.loggedIn) return response(401).json(notAuthenticated, PROBLEM);
-      if (!csrfOk(request)) return response(403).json(badCsrf, PROBLEM);
+      if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
+      if (!csrfOk(request)) return response.untyped(problemReply(403, badCsrf));
       state.loggedIn = false;
       return response(204).empty();
     }),
 
     http.post("/api/auth/password", async ({ request, response }) => {
       await track(request);
-      if (!state.loggedIn) return response(401).json(notAuthenticated, PROBLEM);
-      if (!csrfOk(request)) return response(403).json(badCsrf, PROBLEM);
+      if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
+      if (!csrfOk(request)) return response.untyped(problemReply(403, badCsrf));
       const body = await request.json();
       if (body.current_password !== state.password) {
-        return response(400).json(problem(400, "Current password is incorrect"), PROBLEM);
+        return response.untyped(problemReply(400, problem(400, "Current password is incorrect")));
       }
       if (Array.from(body.new_password).length < 12) {
-        return response(422).json(
-          problem(422, "The request is invalid.", {
-            errors: [{ loc: ["body", "new_password"], msg: "Use at least 12 characters." }],
-          }),
-          PROBLEM,
+        return response.untyped(
+          problemReply(
+            422,
+            problem(422, "The request is invalid.", {
+              errors: [{ loc: ["body", "new_password"], msg: "Use at least 12 characters." }],
+            }),
+          ),
         );
       }
       state.password = body.new_password;
@@ -112,24 +119,24 @@ export function createHandlers(state: MockState, { latencyMs = 0 }: HandlerOptio
 
     http.get("/api/auth/sessions", async ({ request, response }) => {
       await track(request);
-      if (!state.loggedIn) return response(401).json(notAuthenticated, PROBLEM);
+      if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
       return response(200).json({ items: state.sessions });
     }),
 
     http.delete("/api/auth/sessions", async ({ request, response }) => {
       await track(request);
-      if (!state.loggedIn) return response(401).json(notAuthenticated, PROBLEM);
-      if (!csrfOk(request)) return response(403).json(badCsrf, PROBLEM);
+      if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
+      if (!csrfOk(request)) return response.untyped(problemReply(403, badCsrf));
       state.sessions = state.sessions.filter((session) => session.current);
       return response(204).empty();
     }),
 
     http.delete("/api/auth/sessions/{session_id}", async ({ request, params, response }) => {
       await track(request);
-      if (!state.loggedIn) return response(401).json(notAuthenticated, PROBLEM);
-      if (!csrfOk(request)) return response(403).json(badCsrf, PROBLEM);
+      if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
+      if (!csrfOk(request)) return response.untyped(problemReply(403, badCsrf));
       if (!state.sessions.some((session) => session.id === params.session_id)) {
-        return response(404).json(problem(404, "Not Found"), PROBLEM);
+        return response.untyped(problemReply(404, problem(404, "Not Found")));
       }
       state.sessions = state.sessions.filter((session) => session.id !== params.session_id);
       return response(204).empty();
@@ -139,17 +146,19 @@ export function createHandlers(state: MockState, { latencyMs = 0 }: HandlerOptio
       await track(request);
       const body = await request.json();
       if (params.token === "expired") {
-        return response(404).json(problem(404, "Invite not found"), PROBLEM);
+        return response.untyped(problemReply(404, problem(404, "Invite not found")));
       }
       if (body.username === "taken") {
-        return response(409).json(problem(409, "Username already taken"), PROBLEM);
+        return response.untyped(problemReply(409, problem(409, "Username already taken")));
       }
       if (Array.from(body.password).length < 12) {
-        return response(422).json(
-          problem(422, "The request is invalid.", {
-            errors: [{ loc: ["body", "password"], msg: "Use at least 12 characters." }],
-          }),
-          PROBLEM,
+        return response.untyped(
+          problemReply(
+            422,
+            problem(422, "The request is invalid.", {
+              errors: [{ loc: ["body", "password"], msg: "Use at least 12 characters." }],
+            }),
+          ),
         );
       }
       state.loggedIn = true;

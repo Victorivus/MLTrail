@@ -8,7 +8,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-import type { Role } from "@/lib/api/schema";
+import type { UserRole as Role } from "@/lib/api/schema";
 
 export interface NavItem {
   to: "/" | "/races" | "/me/results" | "/me/model" | "/courses" | "/admin";

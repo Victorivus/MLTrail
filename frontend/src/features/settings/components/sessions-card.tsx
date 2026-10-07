@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useRevokeOtherSessions, useRevokeSession, useSessions } from "@/features/auth/api";
 import { describeUserAgent } from "@/features/auth/user-agent";
-import type { Session } from "@/lib/api/schema";
+import type { SessionOut as Session } from "@/lib/api/schema";
 import { formatDateTime, formatRelativeTime } from "@/lib/format";
 
 function useDeviceLabel() {

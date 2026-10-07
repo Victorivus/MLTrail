@@ -3,7 +3,7 @@ TEST_DATABASE_URL := postgresql://mltrail:mltrail@127.0.0.1:5432/mltrail_test
 # pnpm without a global install: npx fetches this exact version (see frontend/README.md).
 PNPM := npx --yes pnpm@12.10.1
 
-.PHONY: dev db down test lint format user import-legacy web web-test web-lint web-build
+.PHONY: dev db down test lint format user import-legacy api-client web web-test web-lint web-build
 
 dev: ## Postgres + API with hot reload on http://127.0.0.1:8000
 	$(COMPOSE) up --build
@@ -32,6 +32,10 @@ lint:
 
 format:
 	cd backend && uv run ruff check --fix && uv run ruff format
+
+api-client: ## Regenerate the front end's typed API client from the backend's schema
+	cd backend && uv run --quiet mltrail openapi > ../frontend/openapi.json
+	cd frontend && $(PNPM) gen:api
 
 web: ## Front end: install deps and start Vite on http://localhost:5173 (proxies /api to :8000)
 	cd frontend && $(PNPM) install && $(PNPM) dev

@@ -7,11 +7,43 @@ import structlog
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict
 from starlette.exceptions import HTTPException
 
 from mltrail.domain.exceptions import DomainError
 
 log = structlog.get_logger(__name__)
+
+
+class FieldError(BaseModel):
+    loc: list[str | int]
+    msg: str
+
+
+class Problem(BaseModel):
+    """RFC 9457 problem details, the body of every error response."""
+
+    model_config = ConfigDict(extra="allow")
+
+    type: str
+    title: str
+    status: int
+    detail: str | None = None
+    # Shown to users so they can report the failing request.
+    request_id: str | None = None
+    # Validation failures only.
+    errors: list[FieldError] | None = None
+
+
+# Declared on every route, so the generated client types every error the API can return.
+PROBLEM_RESPONSES: dict[int | str, dict[str, Any]] = {
+    status: {
+        "model": Problem,
+        "content": {"application/problem+json": {}},
+        "description": HTTPStatus(status).phrase,
+    }
+    for status in (400, 401, 403, 404, 409, 413, 415, 422, 429, 500, 503)
+}
 
 
 def problem(

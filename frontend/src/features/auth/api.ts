@@ -15,11 +15,11 @@ import { unwrap, type ApiClient } from "@/lib/api/client";
 import { useApi } from "@/lib/api/context";
 import { isApiError } from "@/lib/api/errors";
 import type {
-  AcceptInviteRequest,
-  ChangePasswordRequest,
+  InviteAcceptance as AcceptInviteRequest,
+  PasswordChange as ChangePasswordRequest,
   LoginRequest,
   Me,
-  Session,
+  SessionOut as Session,
 } from "@/lib/api/schema";
 
 export const authKeys = {

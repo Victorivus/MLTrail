@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI
 from mltrail.api import admin, auth, catalog, courses, health, invites, me, predictions
 from mltrail.api.deps import check_origin
 from mltrail.api.middleware import request_context
-from mltrail.api.problems import install_problem_handlers
+from mltrail.api.problems import PROBLEM_RESPONSES, install_problem_handlers
 from mltrail.core.logging import configure_logging
 from mltrail.core.settings import Environment, Settings
 from mltrail.db.engine import make_engine
@@ -42,5 +42,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     install_problem_handlers(app)
     app.middleware("http")(request_context)
     for module in (health, auth, invites, admin, catalog, me, courses, predictions):
-        app.include_router(module.router, prefix="/api")
+        app.include_router(module.router, prefix="/api", responses=PROBLEM_RESPONSES)
     return app
