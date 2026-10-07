@@ -595,9 +595,6 @@ export function createCoursesHandlers(state: MockState, tools: MockTools) {
         }
       }
       if (body.elevation_source !== undefined && body.elevation_source !== null) {
-        if (body.elevation_source !== "dem" && body.elevation_source !== "gpx") {
-          return response.untyped(invalid("elevation_source must be 'dem' or 'gpx'."));
-        }
         if (body.elevation_source === "dem" && course.demStatus === "unavailable") {
           return response.untyped(invalid("The terrain model doesn't cover this course."));
         }
