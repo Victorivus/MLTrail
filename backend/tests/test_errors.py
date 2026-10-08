@@ -52,3 +52,16 @@ def test_validation_errors_list_fields(offline_client: TestClient) -> None:
     assert response.status_code == 422
     errors = response.json()["errors"]
     assert errors[0]["loc"] == ["query", "n"]
+
+
+def test_database_work_is_committed_before_the_response_is_sent() -> None:
+    """A login's session must exist by the time the client sees the 204 (see deps.py).
+
+    The race itself can't be reproduced here: the test client waits for post-response code.
+    """
+    from typing import get_args
+
+    from mltrail.api.deps import SessionDep
+
+    depends = get_args(SessionDep)[1]
+    assert depends.scope == "function"
