@@ -46,6 +46,7 @@ except:
 | username `boom`                                                | 500 with a request id              |
 | invite token `expired`                                         | 404; invite username `taken` → 409 |
 | current password other than `correct horse battery` (Settings) | 400                                |
+| backfill race ID `999` (Admin → Race data)                     | 404, no such race                  |
 
 The worker script is served by the `msw/vite` plugin in dev only. Nothing
 from `src/mocks` ships in production builds.

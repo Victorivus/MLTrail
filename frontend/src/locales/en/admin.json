@@ -1,7 +1,12 @@
 {
   "title": "Admin",
-  "description": "Manage who can use MLTrail: invite people, change roles and deactivate accounts.",
+  "description": "Manage who can use MLTrail and the race data it holds.",
   "eyebrow": "Administration",
+  "sections": {
+    "label": "Admin sections",
+    "people": "People",
+    "ingestion": "Race data"
+  },
   "roles": {
     "user": "Member",
     "admin": "Admin"
@@ -85,5 +90,99 @@
     "revoked": "The invite for {{email}} has been revoked.",
     "emptyTitle": "No invites yet",
     "emptyBody": "Invites you create appear here, so you can see which ones were used."
+  },
+  "ingestion": {
+    "title": "Race data",
+    "actions": {
+      "title": "Fetch from LiveTrail",
+      "description": "Jobs run one at a time in the background worker, at about one LiveTrail request a second.",
+      "queued": "Run #{{id}} is queued. Follow it in the list below.",
+      "sync": {
+        "title": "Sync the catalog",
+        "body": "Find editions LiveTrail has and MLTrail doesn't, and queue an import for each of their races. The worker also does this once a day.",
+        "probe": "Also look for this year's editions LiveTrail hasn't archived yet (one request per event)",
+        "submit": "Sync now",
+        "submitting": "Queueing…"
+      },
+      "import": {
+        "title": "Import a race",
+        "body": "The codes are in the race's LiveTrail address: livetrail.net/histo/utmb_2024 is event utmb, year 2024. Importing a race again updates it.",
+        "event": "Event code",
+        "year": "Year",
+        "race": "Race code",
+        "eventInvalid": "Lowercase letters, digits and hyphens, like utmb.",
+        "yearInvalid": "A year between 1990 and 2100.",
+        "raceInvalid": "Letters, digits, hyphens and underscores, like ccc.",
+        "submit": "Queue import",
+        "submitting": "Queueing…"
+      },
+      "backfill": {
+        "title": "Backfill categories",
+        "body": "Look up every runner without a category on LiveTrail's runner cards. Stops early when LiveTrail has none for the race.",
+        "race": "Race ID",
+        "raceHint": "The number in the race's address: /races/123.",
+        "raceInvalid": "Enter a race ID: a whole number.",
+        "submit": "Queue backfill",
+        "submitting": "Queueing…"
+      }
+    },
+    "runs": {
+      "title": "Runs",
+      "description": "The 50 most recent, newest first. The list refreshes while a run is queued or running.",
+      "listLabel": "Ingestion runs, newest first",
+      "emptyTitle": "No runs yet",
+      "emptyBody": "Runs you queue, and the worker's daily catalog sync, appear here.",
+      "kind": {
+        "sync_catalog": "Catalog sync",
+        "import_race": "Race import",
+        "backfill_categories": "Category backfill"
+      },
+      "status": {
+        "queued": "Queued",
+        "running": "Running",
+        "succeeded": "Succeeded",
+        "failed": "Failed",
+        "cancelled": "Cancelled",
+        "cancelling": "Cancelling"
+      },
+      "params": {
+        "probe": "with this year's probe",
+        "noProbe": "archived editions only",
+        "race": "race #{{id}}"
+      },
+      "queuedBy": "Queued {{time}} by {{username}}",
+      "queuedByWorker": "Queued {{time}} by the worker",
+      "finished": "finished {{time}}",
+      "attempt": "attempt {{count}}",
+      "percent": "{{percent}}%",
+      "progressLabel": "Progress of run #{{id}}",
+      "countersLabel": "Counters of run #{{id}}",
+      "warnings_one": "{{count}} warning",
+      "warnings_other": "{{count}} warnings",
+      "openRace": "Open the race",
+      "cancel": "Cancel",
+      "cancelLabel": "Cancel run #{{id}}",
+      "cancelTitle": "Cancel run #{{id}}?",
+      "cancelQueued": "It won't start.",
+      "cancelRunning": "It stops after its current request; what it has saved so far is kept.",
+      "cancelConfirm": "Cancel run",
+      "cancelKeep": "Keep it",
+      "counters": {
+        "results": "results",
+        "finishers": "finishers",
+        "timing_points": "passages",
+        "backfill_queued": "backfills queued",
+        "attempted": "looked up",
+        "updated": "recovered",
+        "failed": "not found",
+        "events": "events",
+        "editions_new": "new editions",
+        "editions_empty": "empty editions",
+        "editions_probed_found": "found by the probe",
+        "races_queued": "races queued",
+        "races_skipped": "races skipped",
+        "races_without_course": "races without a course"
+      }
+    }
   }
 }

@@ -12,10 +12,12 @@ import { Route as rootRouteImport } from "./routes/__root"
 import { Route as AppRouteImport } from "./routes/_app"
 import { Route as LoginRouteImport } from "./routes/login"
 import { Route as AppIndexRouteImport } from "./routes/_app/index"
-import { Route as AppAdminRouteImport } from "./routes/_app/admin"
+import { Route as AppAdminRouteRouteImport } from "./routes/_app/admin/route"
 import { Route as AppRace_resultsRouteImport } from "./routes/_app/race_results"
 import { Route as AppSettingsRouteImport } from "./routes/_app/settings"
 import { Route as InviteTokenRouteImport } from "./routes/invite.$token"
+import { Route as AppAdminIndexRouteImport } from "./routes/_app/admin/index"
+import { Route as AppAdminIngestionRouteImport } from "./routes/_app/admin/ingestion"
 import { Route as AppCoursesIndexRouteImport } from "./routes/_app/courses/index"
 import { Route as AppCoursesCourseIdRouteImport } from "./routes/_app/courses/$courseId"
 import { Route as AppMeModelRouteImport } from "./routes/_app/me/model"
@@ -37,7 +39,7 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: "/",
   getParentRoute: () => AppRoute,
 } as any)
-const AppAdminRoute = AppAdminRouteImport.update({
+const AppAdminRouteRoute = AppAdminRouteRouteImport.update({
   id: "/admin",
   path: "/admin",
   getParentRoute: () => AppRoute,
@@ -56,6 +58,16 @@ const InviteTokenRoute = InviteTokenRouteImport.update({
   id: "/invite/$token",
   path: "/invite/$token",
   getParentRoute: () => rootRouteImport,
+} as any)
+const AppAdminIndexRoute = AppAdminIndexRouteImport.update({
+  id: "/",
+  path: "/",
+  getParentRoute: () => AppAdminRouteRoute,
+} as any)
+const AppAdminIngestionRoute = AppAdminIngestionRouteImport.update({
+  id: "/ingestion",
+  path: "/ingestion",
+  getParentRoute: () => AppAdminRouteRoute,
 } as any)
 const AppCoursesIndexRoute = AppCoursesIndexRouteImport.update({
   id: "/courses/",
@@ -91,28 +103,31 @@ const AppRacesRaceIdRoute = AppRacesRaceIdRouteImport.update({
 export interface FileRoutesByFullPath {
   "/": typeof AppIndexRoute
   "/login": typeof LoginRoute
-  "/admin": typeof AppAdminRoute
+  "/admin": typeof AppAdminRouteRouteWithChildren
   "/race_results": typeof AppRace_resultsRoute
   "/settings": typeof AppSettingsRoute
   "/invite/$token": typeof InviteTokenRoute
+  "/admin/ingestion": typeof AppAdminIngestionRoute
   "/courses/$courseId": typeof AppCoursesCourseIdRoute
   "/me/model": typeof AppMeModelRoute
   "/me/results": typeof AppMeResultsRoute
   "/races/$raceId": typeof AppRacesRaceIdRoute
+  "/admin/": typeof AppAdminIndexRoute
   "/courses/": typeof AppCoursesIndexRoute
   "/races/": typeof AppRacesIndexRoute
 }
 export interface FileRoutesByTo {
   "/login": typeof LoginRoute
-  "/admin": typeof AppAdminRoute
   "/race_results": typeof AppRace_resultsRoute
   "/settings": typeof AppSettingsRoute
   "/invite/$token": typeof InviteTokenRoute
   "/": typeof AppIndexRoute
+  "/admin/ingestion": typeof AppAdminIngestionRoute
   "/courses/$courseId": typeof AppCoursesCourseIdRoute
   "/me/model": typeof AppMeModelRoute
   "/me/results": typeof AppMeResultsRoute
   "/races/$raceId": typeof AppRacesRaceIdRoute
+  "/admin": typeof AppAdminIndexRoute
   "/courses": typeof AppCoursesIndexRoute
   "/races": typeof AppRacesIndexRoute
 }
@@ -120,15 +135,17 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   "/_app": typeof AppRouteWithChildren
   "/login": typeof LoginRoute
-  "/_app/admin": typeof AppAdminRoute
+  "/_app/admin": typeof AppAdminRouteRouteWithChildren
   "/_app/race_results": typeof AppRace_resultsRoute
   "/_app/settings": typeof AppSettingsRoute
   "/invite/$token": typeof InviteTokenRoute
   "/_app/": typeof AppIndexRoute
+  "/_app/admin/ingestion": typeof AppAdminIngestionRoute
   "/_app/courses/$courseId": typeof AppCoursesCourseIdRoute
   "/_app/me/model": typeof AppMeModelRoute
   "/_app/me/results": typeof AppMeResultsRoute
   "/_app/races/$raceId": typeof AppRacesRaceIdRoute
+  "/_app/admin/": typeof AppAdminIndexRoute
   "/_app/courses/": typeof AppCoursesIndexRoute
   "/_app/races/": typeof AppRacesIndexRoute
 }
@@ -141,24 +158,27 @@ export interface FileRouteTypes {
     | "/race_results"
     | "/settings"
     | "/invite/$token"
+    | "/admin/ingestion"
     | "/courses/$courseId"
     | "/me/model"
     | "/me/results"
     | "/races/$raceId"
+    | "/admin/"
     | "/courses/"
     | "/races/"
   fileRoutesByTo: FileRoutesByTo
   to:
     | "/login"
-    | "/admin"
     | "/race_results"
     | "/settings"
     | "/invite/$token"
     | "/"
+    | "/admin/ingestion"
     | "/courses/$courseId"
     | "/me/model"
     | "/me/results"
     | "/races/$raceId"
+    | "/admin"
     | "/courses"
     | "/races"
   id:
@@ -170,10 +190,12 @@ export interface FileRouteTypes {
     | "/_app/settings"
     | "/invite/$token"
     | "/_app/"
+    | "/_app/admin/ingestion"
     | "/_app/courses/$courseId"
     | "/_app/me/model"
     | "/_app/me/results"
     | "/_app/races/$raceId"
+    | "/_app/admin/"
     | "/_app/courses/"
     | "/_app/races/"
   fileRoutesById: FileRoutesById
@@ -211,7 +233,7 @@ declare module "@tanstack/react-router" {
       id: "/_app/admin"
       path: "/admin"
       fullPath: "/admin"
-      preLoaderRoute: typeof AppAdminRouteImport
+      preLoaderRoute: typeof AppAdminRouteRouteImport
       parentRoute: typeof AppRoute
     }
     "/_app/race_results": {
@@ -234,6 +256,20 @@ declare module "@tanstack/react-router" {
       fullPath: "/invite/$token"
       preLoaderRoute: typeof InviteTokenRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    "/_app/admin/": {
+      id: "/_app/admin/"
+      path: "/"
+      fullPath: "/admin/"
+      preLoaderRoute: typeof AppAdminIndexRouteImport
+      parentRoute: typeof AppAdminRouteRoute
+    }
+    "/_app/admin/ingestion": {
+      id: "/_app/admin/ingestion"
+      path: "/ingestion"
+      fullPath: "/admin/ingestion"
+      preLoaderRoute: typeof AppAdminIngestionRouteImport
+      parentRoute: typeof AppAdminRouteRoute
     }
     "/_app/courses/": {
       id: "/_app/courses/"
@@ -280,8 +316,22 @@ declare module "@tanstack/react-router" {
   }
 }
 
+interface AppAdminRouteRouteChildren {
+  AppAdminIngestionRoute: typeof AppAdminIngestionRoute
+  AppAdminIndexRoute: typeof AppAdminIndexRoute
+}
+
+const AppAdminRouteRouteChildren: AppAdminRouteRouteChildren = {
+  AppAdminIngestionRoute: AppAdminIngestionRoute,
+  AppAdminIndexRoute: AppAdminIndexRoute,
+}
+
+const AppAdminRouteRouteWithChildren = AppAdminRouteRoute._addFileChildren(
+  AppAdminRouteRouteChildren,
+)
+
 interface AppRouteChildren {
-  AppAdminRoute: typeof AppAdminRoute
+  AppAdminRouteRoute: typeof AppAdminRouteRouteWithChildren
   AppRace_resultsRoute: typeof AppRace_resultsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -294,7 +344,7 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppAdminRoute: AppAdminRoute,
+  AppAdminRouteRoute: AppAdminRouteRouteWithChildren,
   AppRace_resultsRoute: AppRace_resultsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,
