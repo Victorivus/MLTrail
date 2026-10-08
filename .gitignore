@@ -60,3 +60,5 @@ frontend/coverage/
 *.log
 *.txt
 *.pyc
+# The backend bundles data files that end in .txt.
+!backend/src/mltrail/core/data/*.txt
