@@ -1252,7 +1252,7 @@
               {
                 "maxLength": 60,
                 "minLength": 1,
-                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u202a-\u202e\u2066-\u2069]+$",
                 "type": "string"
               },
               {
@@ -1276,7 +1276,7 @@
           "event_name": {
             "maxLength": 120,
             "minLength": 1,
-            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u202a-\u202e\u2066-\u2069]+$",
             "title": "Event Name",
             "type": "string"
           },
@@ -1327,7 +1327,7 @@
           "race_name": {
             "maxLength": 120,
             "minLength": 1,
-            "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+            "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u202a-\u202e\u2066-\u2069]+$",
             "title": "Race Name",
             "type": "string"
           },
@@ -1360,7 +1360,7 @@
               {
                 "maxLength": 60,
                 "minLength": 1,
-                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u202a-\u202e\u2066-\u2069]+$",
                 "type": "string"
               },
               {
@@ -1400,7 +1400,7 @@
               {
                 "maxLength": 120,
                 "minLength": 1,
-                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u202a-\u202e\u2066-\u2069]+$",
                 "type": "string"
               },
               {
@@ -1465,7 +1465,7 @@
               {
                 "maxLength": 120,
                 "minLength": 1,
-                "pattern": "^[^\\x00-\\x1f\\x7f]+$",
+                "pattern": "^[^\\x00-\\x1f\\x7f-\\x9f\u202a-\u202e\u2066-\u2069]+$",
                 "type": "string"
               },
               {

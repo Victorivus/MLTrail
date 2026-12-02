@@ -235,8 +235,9 @@ MAX_FINISH_SECONDS = 14 * 24 * 3600
 EARLIEST_RACE_DATE = date(1970, 1, 1)
 # A result needs a bib; this one is never shown.
 MANUAL_BIB = "manual"
-# One line of printable text: no control characters (Postgres refuses NUL bytes anyway).
-PRINTABLE = r"^[^\x00-\x1f\x7f]+$"
+# One line of printable text: no control characters (Postgres refuses NUL bytes anyway), and
+# no bidirectional overrides, which could make a name display as something else.
+PRINTABLE = r"^[^\x00-\x1f\x7f-\x9f‪-‮⁦-⁩]+$"
 
 Label = Annotated[
     str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120, pattern=PRINTABLE)

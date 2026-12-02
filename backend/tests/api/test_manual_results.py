@@ -2,6 +2,7 @@
 result, its race and its event exist for their owner only; to anyone else (and to the public
 catalog, even for the owner) they answer exactly like rows that don't exist."""
 
+import json
 from collections.abc import Iterator
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -110,6 +111,30 @@ def test_names_are_trimmed_and_optional_fields_can_be_left_out(
     assert (item["position"], item["finishers"], item["event"]["country"]) == (None, 0, None)
 
 
+def test_any_language_is_fine(client: TestClient, csrf: str) -> None:
+    # Stored as typed; the UI escapes it like any other text.
+    item = add(
+        client,
+        csrf,
+        event_name="Ultra-Trail du Mont-Blanc® — Chamonix",
+        race_name="<b>Ñandú</b> 山道 'x' & \"y\"",
+    )
+
+    assert item["race_name"] == "<b>Ñandú</b> 山道 'x' & \"y\""
+
+
+def test_not_a_number_is_refused(client: TestClient, csrf: str) -> None:
+    for raw in ("NaN", "Infinity"):
+        body = json.dumps(BODY).replace('"distance_km": 100.5', f'"distance_km": {raw}')
+        response = client.post(
+            MANUAL,
+            content=body,
+            headers={"X-CSRF-Token": csrf, "Content-Type": "application/json"},
+        )
+
+        assert response.status_code == 422, raw
+
+
 def test_a_dnf(client: TestClient, csrf: str) -> None:
     item = add(client, csrf, status="dnf", finish_seconds=None, position=None)
 
@@ -127,6 +152,9 @@ TOO_LATE = (datetime.now(UTC).date() + timedelta(days=3)).isoformat()
         {"event_name": "x" * 121},
         {"race_name": "Fagnes\x00100"},
         {"race_name": "Fagnes\n100"},
+        {"race_name": "Fagnes\x85100"},
+        {"race_name": "Fagnes ‮001"},
+        {"country": "⁦Belgium"},
         {"race_name": None},
         {"race_date": "1969-12-31"},
         {"race_date": TOO_LATE},
@@ -358,6 +386,23 @@ def test_others_cannot_see_or_touch_a_manual_result(
     result, race, _ = rows_of(db_session, result_id)
     assert race.name == BODY["race_name"]
     assert db_session.scalar(select(UserResult).where(UserResult.result_id == result.id))
+
+
+def test_imported_results_are_never_edited_or_deleted(
+    client: TestClient, db_session: Session, csrf: str
+) -> None:
+    [public] = seed_races(db_session, races=1)
+    claim(client, csrf, [public])
+    headers = {"X-CSRF-Token": csrf}
+
+    edit = client.patch(f"{MANUAL}/{public}", json={"race_name": "Renamed"}, headers=headers)
+    unclaimed = client.delete(f"/api/me/results/{public}", headers=headers)
+
+    assert edit.status_code == 404
+    assert unclaimed.status_code == 204
+    db_session.expire_all()
+    result, race, _ = rows_of(db_session, public)
+    assert race.name == "50K" and result.source is Source.LIVETRAIL
 
 
 def test_manual_rows_stay_out_of_the_catalog(
