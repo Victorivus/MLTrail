@@ -1,0 +1,347 @@
+"""Read-side queries for events, races and results. Every query here is index-backed (04)."""
+
+import math
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
+
+import pandas as pd
+from sqlalchemy import Row, and_, func, literal, or_, select, text, tuple_
+from sqlalchemy.orm import Session
+
+from mltrail.db.models import (
+    ControlPoint,
+    Event,
+    Race,
+    Result,
+    ResultStatus,
+    TimingPoint,
+    UserResult,
+)
+from mltrail.domain import results as analysis_mod
+from mltrail.domain.exceptions import NotFound, ValidationFailed
+from mltrail.domain.splits import fill_interior_gaps
+
+# NAME_SEARCH_EXPR with qualified columns, so it works in joins; the planner matches it to
+# the results_name_trgm index all the same.
+name_search_expr = func.f_unaccent(
+    func.lower(
+        func.coalesce(Result.surname, literal(""))
+        .concat(" ")
+        .concat(func.coalesce(Result.name, literal("")))
+    )
+)
+
+
+def _folded(text: str) -> Any:
+    """Lower-cased, accent-free form of user input, as the name index stores names."""
+    return func.f_unaccent(func.lower(literal(text)))
+
+
+def list_events(
+    db: Session,
+    *,
+    q: str | None,
+    year: int | None,
+    limit: int,
+    after: list[Any] | None,
+) -> tuple[Sequence[Row[Event, int]], list[Any] | None]:
+    """Events, newest first, with race counts. Keyset-paginated on (year, name, id)."""
+    race_count = (
+        select(func.count()).where(Race.event_id == Event.id).correlate(Event).scalar_subquery()
+    )
+    statement = select(Event, race_count.label("race_count"))
+    if q:
+        pattern = func.concat("%", _folded(q), "%")
+        statement = statement.where(
+            or_(func.f_unaccent(func.lower(Event.name)).like(pattern), Event.code.ilike(f"%{q}%"))
+        )
+    if year is not None:
+        statement = statement.where(Event.year == year)
+    if after is not None:
+        last_year, last_name, last_id = after
+        statement = statement.where(
+            or_(
+                Event.year < last_year,
+                and_(Event.year == last_year, tuple_(Event.name, Event.id) > (last_name, last_id)),
+            )
+        )
+    rows = db.execute(
+        statement.order_by(Event.year.desc(), Event.name, Event.id).limit(limit + 1)
+    ).all()
+    page = rows[:limit]
+    next_key = None
+    if len(rows) > limit:
+        last = page[-1][0]
+        next_key = [last.year, last.name, last.id]
+    return page, next_key
+
+
+def event_years(db: Session) -> list[tuple[int, int]]:
+    rows = db.execute(
+        select(Event.year, func.count()).group_by(Event.year).order_by(Event.year.desc())
+    )
+    return [(year, count) for year, count in rows]
+
+
+def get_event(db: Session, event_id: int) -> Event:
+    event = db.get(Event, event_id)
+    if event is None:
+        raise NotFound("No such event.")
+    return event
+
+
+def event_races(db: Session, event_id: int) -> list[Row[Race, int, int]]:
+    """The event's races with runner and finisher counts, longest first."""
+    runners = (
+        select(func.count()).where(Result.race_id == Race.id).correlate(Race).scalar_subquery()
+    )
+    finishers = (
+        select(func.count())
+        .where(Result.race_id == Race.id, Result.status == ResultStatus.FINISHED)
+        .correlate(Race)
+        .scalar_subquery()
+    )
+    return list(
+        db.execute(
+            select(Race, runners.label("runners"), finishers.label("finishers"))
+            .where(Race.event_id == event_id)
+            .order_by(Race.distance_km.desc().nulls_last(), Race.name)
+        ).all()
+    )
+
+
+def get_race(db: Session, race_id: int) -> tuple[Race, Event, list[ControlPoint]]:
+    row = db.execute(
+        select(Race, Event).join(Event, Event.id == Race.event_id).where(Race.id == race_id)
+    ).one_or_none()
+    if row is None:
+        raise NotFound("No such race.")
+    race, event = row
+    points = db.scalars(
+        select(ControlPoint).where(ControlPoint.race_id == race_id).order_by(ControlPoint.seq)
+    ).all()
+    return race, event, list(points)
+
+
+def find_race(db: Session, *, event_code: str, year: int, race_code: str) -> Race:
+    """The race behind a legacy Streamlit link (?event=&year=&race=)."""
+    race = db.scalar(
+        select(Race)
+        .join(Event, Event.id == Race.event_id)
+        .where(Event.code == event_code, Event.year == year, Race.code == race_code)
+    )
+    if race is None:
+        raise NotFound("No such race.")
+    return race
+
+
+@dataclass(frozen=True)
+class RaceTable:
+    """Results in columns: one list per runner attribute, and `splits[cp][runner]`."""
+
+    control_point_ids: list[int]
+    runners: list[Result]
+    splits: list[list[int | None]]
+    interpolated: list[list[bool]]
+    recorded: list[list[int | None]]
+    wave_offsets: list[int | None]
+
+
+def race_table(db: Session, race_id: int, points: list[ControlPoint]) -> RaceTable:
+    runners = list(
+        db.scalars(
+            select(Result)
+            .where(Result.race_id == race_id)
+            .order_by(
+                Result.position.asc().nulls_last(),
+                Result.finish_seconds.asc().nulls_last(),
+                Result.bib,
+            )
+        ).all()
+    )
+    column = {cp.id: k for k, cp in enumerate(points)}
+    row_of = {r.id: k for k, r in enumerate(runners)}
+    recorded: list[list[int | None]] = [[None] * len(points) for _ in runners]
+    passages = db.execute(
+        select(
+            TimingPoint.result_id, TimingPoint.control_point_id, TimingPoint.elapsed_seconds
+        ).where(TimingPoint.control_point_id.in_(list(column)))
+    )
+    for result_id, cp_id, elapsed in passages:
+        if result_id in row_of:
+            recorded[row_of[result_id]][column[cp_id]] = elapsed
+
+    by_cp: dict[str, list[list[Any]]] = defaultdict(lambda: [[] for _ in points])
+    for row in recorded:
+        filled, flags = fill_interior_gaps(row)
+        for k in range(len(points)):
+            by_cp["splits"][k].append(filled[k])
+            by_cp["interpolated"][k].append(flags[k])
+            by_cp["recorded"][k].append(row[k])
+
+    # A runner's elapsed time at the start line is how late their wave left.
+    starts_at_zero = bool(points) and float(points[0].distance_km or 0) == 0
+    wave_offsets = [
+        row[0] if starts_at_zero and row[0] not in (None, 0) else None for row in recorded
+    ]
+    return RaceTable(
+        control_point_ids=[cp.id for cp in points],
+        runners=runners,
+        splits=by_cp["splits"],
+        interpolated=by_cp["interpolated"],
+        recorded=by_cp["recorded"],
+        wave_offsets=wave_offsets,
+    )
+
+
+# Matches considered for ranking. A rare name has far fewer; a common one ("martin") has
+# ~150k, where any 5,000 still hold plenty of perfect matches, and scoring them all took >1 s.
+SEARCH_CANDIDATES = 5000
+
+
+def suggest_results(db: Session, *, user_id: int, limit: int) -> list[Row[Result, Race, Event]]:
+    """Unclaimed results under exactly the name (accents and case aside) on the user's claims.
+
+    Only claims with both a surname and a given name count, so a bare surname suggests nothing.
+    """
+    names = list(
+        db.scalars(
+            select(name_search_expr)
+            .join(UserResult, UserResult.result_id == Result.id)
+            .where(
+                UserResult.user_id == user_id,
+                Result.surname.is_not(None),
+                Result.name.is_not(None),
+            )
+            .distinct()
+        )
+    )
+    if not names:
+        return []
+    claimed = select(UserResult.result_id).where(UserResult.user_id == user_id)
+    return list(
+        db.execute(
+            select(Result, Race, Event)
+            .join(Race, Race.id == Result.race_id)
+            .join(Event, Event.id == Race.event_id)
+            .where(
+                name_search_expr.in_(names),
+                Result.hidden.is_(False),
+                Result.id.not_in(claimed),
+            )
+            .order_by(Race.start_at.desc().nulls_last(), Event.year.desc(), Result.id)
+            .limit(limit)
+        ).all()
+    )
+
+
+def search_results(db: Session, *, q: str, limit: int) -> list[Row[Result, Race, Event, float]]:
+    """Accent- and typo-tolerant name search ("garcia jose", "Müller, Jan") on the trigram
+    index. Word similarity matches a query against part of the full name.
+
+    Matches come from the GIN index (fast whether a name is rare or common) and only a capped
+    set of them is ranked. A GiST index can rank in index order, but was 10-20x slower for
+    rare names; GIN plus the cap keeps every query measured under 100 ms on the full data.
+    """
+    folded = _folded(q.replace(",", " ").strip())
+    # The default (0.6) misses a one-letter typo in a short surname: "garsia" vs "garcia"
+    # scores 0.43. Results are ranked by score, so the looser match only adds candidates.
+    db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.4"))
+    candidates = (
+        select(Result.id, func.word_similarity(folded, name_search_expr).label("score"))
+        .where(folded.op("<%")(name_search_expr), Result.hidden.is_(False))
+        .limit(SEARCH_CANDIDATES)
+        .cte("candidates")
+        .prefix_with("MATERIALIZED")
+    )
+    return list(
+        db.execute(
+            select(Result, Race, Event, candidates.c.score)
+            .join(candidates, candidates.c.id == Result.id)
+            .join(Race, Race.id == Result.race_id)
+            .join(Event, Event.id == Race.event_id)
+            .order_by(candidates.c.score.desc(), Event.year.desc(), Result.id)
+            .limit(limit)
+        ).all()
+    )
+
+
+@dataclass(frozen=True)
+class ObjectivePoint:
+    control_point_id: int
+    elapsed_seconds: int
+    pace_seconds_per_km: float | None
+    normalised_pace: float | None
+    mean_elapsed_seconds: int
+    mean_pace_seconds_per_km: float | None
+    mean_normalised_pace: float | None
+
+
+@dataclass(frozen=True)
+class ObjectivePlan:
+    reference: Result
+    neighbours: int
+    points: list[ObjectivePoint]
+
+
+def objective_plan(
+    db: Session, race_id: int, points: list[ControlPoint], finish_seconds: int, n: int = 5
+) -> ObjectivePlan:
+    """Target splits for a finish time: the closest finisher's, and the mean of the runners
+    around them (port of the legacy Results objective)."""
+    table = race_table(db, race_id, points)
+    usable = [
+        k
+        for k, cp in enumerate(points)
+        if cp.distance_km is not None and cp.elevation_gain_m is not None
+    ]
+    finishers = (
+        [
+            k
+            for k, r in enumerate(table.runners)
+            if r.status is ResultStatus.FINISHED and table.splits[usable[-1]][k] is not None
+        ]
+        if usable
+        else []
+    )
+    if len(usable) < 2 or not finishers:
+        raise ValidationFailed("This race has no finishers with split times to compare with.")
+    names = [str(points[k].id) for k in usable]
+    clock = pd.DataFrame(
+        [[table.splits[c][r] for c in usable] for r in finishers],
+        columns=names,
+        dtype=float,
+    )
+    course = {
+        str(points[k].id): analysis_mod.ControlPoint(
+            float(points[k].distance_km or 0),
+            points[k].elevation_gain_m or 0,
+            -(points[k].elevation_loss_m or 0),
+        )
+        for k in usable
+    }
+    analysis = analysis_mod.analyse_race(clock, course, offset=0)
+    plan = analysis_mod.objective(analysis, finish_seconds, n=n)
+
+    def number(value: float) -> float | None:
+        return None if value is None or math.isnan(value) else float(value)
+
+    reference = table.runners[finishers[int(analysis.elapsed.index[plan.position])]]
+    return ObjectivePlan(
+        reference=reference,
+        neighbours=n - 1,
+        points=[
+            ObjectivePoint(
+                control_point_id=int(name),
+                elapsed_seconds=int(plan.elapsed[name]),
+                pace_seconds_per_km=number(plan.paces[name]),
+                normalised_pace=number(plan.paces_norm[name]),
+                mean_elapsed_seconds=int(plan.mean_elapsed[name]),
+                mean_pace_seconds_per_km=number(plan.mean_paces[name]),
+                mean_normalised_pace=number(plan.mean_paces_norm[name]),
+            )
+            for name in analysis.control_points
+        ],
+    )

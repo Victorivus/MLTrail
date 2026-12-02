@@ -1,0 +1,92 @@
+# Production stack. Dev adds compose.dev.yaml on top (see `make dev`).
+# Not "mltrail": that is the Streamlit app's Compose project name while both coexist.
+name: mltrail-web
+
+services:
+  db:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: mltrail
+      POSTGRES_DB: mltrail
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "mltrail", "-d", "mltrail"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Brings the schema to head before the API starts; exits when done.
+  migrate:
+    build: ../backend
+    image: mltrail-backend
+    command: ["alembic", "upgrade", "head"]
+    environment: &backend-env
+      MLTRAIL_ENVIRONMENT: ${MLTRAIL_ENVIRONMENT:-prod}
+      MLTRAIL_DATABASE_URL: postgresql://mltrail:${POSTGRES_PASSWORD}@db:5432/mltrail
+      MLTRAIL_LOG_JSON: ${MLTRAIL_LOG_JSON:-true}
+      MLTRAIL_SESSION_SECRET: ${MLTRAIL_SESSION_SECRET:?set MLTRAIL_SESSION_SECRET (32+ random bytes)}
+      MLTRAIL_COOKIE_SECURE: ${MLTRAIL_COOKIE_SECURE:-true}
+      MLTRAIL_INGESTION_DAILY_SYNC: ${MLTRAIL_INGESTION_DAILY_SYNC:-true}
+      MLTRAIL_LIVETRAIL_REQUESTS_PER_SECOND: ${MLTRAIL_LIVETRAIL_REQUESTS_PER_SECOND:-1}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  api:
+    image: mltrail-backend
+    environment: *backend-env
+    volumes:
+      - dem:/var/cache/mltrail/dem
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Caddy: serves the built SPA and proxies /api; the only service with published ports.
+  web:
+    build: ../frontend
+    image: mltrail-web
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:8080}   # a domain here turns on automatic HTTPS
+      API_UPSTREAM: api:8000
+    ports:
+      - "80:8080"
+      - "443:8443"
+      - "443:8443/udp"   # HTTP/3
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api:
+        condition: service_started
+    restart: unless-stopped
+
+  # Trains models (and later runs ingestion), so that work never runs inside a request.
+  worker:
+    image: mltrail-backend
+    command: ["mltrail", "worker"]
+    environment: *backend-env
+    volumes:
+      - dem:/var/cache/mltrail/dem
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    # Training is the CPU peak: keep cores for the API and database.
+    cpus: ${MLTRAIL_WORKER_CPUS:-2}
+    healthcheck:
+      disable: true
+    stop_grace_period: 30s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  # Terrain tiles: re-downloadable, so not backed up (see docs/refactor/08-operations.md).
+  dem:
+  caddy_data:
+  caddy_config:

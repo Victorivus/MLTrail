@@ -1,0 +1,16 @@
+
+            <?xml version="1.0" encoding="UTF-8"?>
+            <?xml-stylesheet type="text/xsl" href="coureur.xsl.php"?><d rech="20"><courses><c id="classic" n="Classic 126 KM" nc="Classic 126 KM" /><c id="advance" n="Advanced 84 KM" nc="Advanced 84 KM" /></courses>		  <fiche doss="20" c="classic" finishc="1"  dipl="1">
+                                    <identite nom="BUTACI"
+                        prenom="Raul"			  cat="MA30H"
+                        sx="H"
+                        descat="30-39"
+                        club="Team BigK"
+                                        nat="Rumania"
+                            cio="ROU" a2="RO" a3="ROU" 			  			  				  				  ville="Tornabous" pays=""
+                                                            />
+                        <antecedents></antecedents>												<divers2></divers2>																																										<state code="f" clt="1"  cltcat="1" cltsx="1" />			<prev >
+                                    </prev>
+                                    <pass>
+                        <e idpt="0" date="2024-02-24" tz="1" hd="06:00:00.000" jd="6" tps="00:00:00"  clt="-" tn="0" tnd="0" ></e><e idpt="21" ha="00:51:00" ja="6" tps="00:50:57" tn="0.84916666666667" tnd="0.84916666666667" tnp="0.84916666666667" clt="10" ></e>		  </pass>
+                    <pts><pt idpt="0" n="Las Palmas" nc="Salida Cla" km="0" d="0" a="1" x="50" y="166" px="6" py="83" lon="-15.43111" lat="28.14806" meet="1" /></pts>		  		</fiche></d>

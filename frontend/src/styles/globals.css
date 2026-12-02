@@ -1,0 +1,245 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens. Raw values live here as CSS variables (one block per theme);
+ * the @theme block below maps them onto Tailwind's --color-*, --radius-* and
+ * spacing scales so components use `bg-primary`, `rounded-lg`, etc.
+ *
+ * Palette: deep forest green (primary), warm terracotta (accent), stone
+ * neutrals. Contrast pairs are checked by src/styles/contrast.test.ts
+ * (WCAG 2.2 AA) for both themes, so keep values as #rrggbb.
+ */
+:root {
+  --background: #f8f7f4;
+  --foreground: #1c1917;
+  --card: #ffffff;
+  --card-foreground: #1c1917;
+  --popover: #ffffff;
+  --popover-foreground: #1c1917;
+  --muted: #efede8;
+  --muted-foreground: #57534e;
+  --subtle: #f2f0eb;
+  --border: #e2dfd8;
+  --input: #8a857b;
+  --ring: #2f7a52;
+
+  --primary: #1f5135;
+  --primary-hover: #183f29;
+  --primary-foreground: #f6f8f4;
+  --primary-soft: #e3eee6;
+  --primary-soft-foreground: #1a4630;
+
+  --secondary: #e8ebe6;
+  --secondary-foreground: #1f2b24;
+
+  /* shadcn's "accent" is the quiet hover surface for menus and ghost buttons. */
+  --accent: #eceae4;
+  --accent-foreground: #1c1917;
+
+  /* The brand accent: used sparingly for highlights and calls to action. */
+  --terracotta: #a8461f;
+  --terracotta-foreground: #ffffff;
+  --terracotta-soft: #f7e7dd;
+  --terracotta-soft-foreground: #7a3214;
+
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --destructive-soft: #fdecea;
+
+  --topo: #1f5135;
+
+  /* The login screen's brand panel stays deep forest in both themes. */
+  --brand-panel: #143524;
+  --brand-panel-foreground: #f1f5f0;
+  --brand-panel-muted: #b5c9bb;
+  --brand-panel-accent: #f0a77f;
+
+  --radius: 0.625rem;
+
+  /* Layout spacing tokens (Tailwind's numeric scale covers the rest). */
+  --space-gutter: 1rem;
+  --space-section: 2rem;
+  --header-height: 3.5rem;
+
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  color-scheme: light;
+}
+
+.dark {
+  --background: #0e1210;
+  --foreground: #ebeae5;
+  --card: #151a17;
+  --card-foreground: #ebeae5;
+  --popover: #1a201c;
+  --popover-foreground: #ebeae5;
+  --muted: #1e2521;
+  --muted-foreground: #a9a49c;
+  --subtle: #121714;
+  --border: #29312c;
+  --input: #67716b;
+  --ring: #74c495;
+
+  --primary: #74c495;
+  --primary-hover: #8dd3a9;
+  --primary-foreground: #0b1a11;
+  --primary-soft: #1a2c21;
+  --primary-soft-foreground: #a9dcbc;
+
+  --secondary: #222a25;
+  --secondary-foreground: #dfe6e1;
+
+  --accent: #232b26;
+  --accent-foreground: #ebeae5;
+
+  --terracotta: #e8956b;
+  --terracotta-foreground: #1d0e06;
+  --terracotta-soft: #2e1d14;
+  --terracotta-soft-foreground: #f2b694;
+
+  --destructive: #f2867a;
+  --destructive-foreground: #200806;
+  --destructive-soft: #2c1513;
+
+  --topo: #74c495;
+
+  --brand-panel: #0f2519;
+  --brand-panel-foreground: #eef3ee;
+  --brand-panel-muted: #a9bfb0;
+  --brand-panel-accent: #f0a77f;
+
+  color-scheme: dark;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --space-gutter: 1.5rem;
+    --space-section: 2.5rem;
+  }
+}
+
+@theme inline {
+  --font-sans:
+    "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  /* Display face of the My results profile (loaded by that page only). */
+  --font-display: "Outfit Variable", var(--font-sans);
+
+  /* The alpine profile band: the same night-forest in both themes. */
+  --color-forest: #10241a;
+  --color-forest-2: #183526;
+  --color-forest-line: #1d3a2a;
+  --color-moss: #2f6b47;
+  --color-moss-2: #3a7d54;
+  --color-moss-3: #24503a;
+  --color-lichen: #9fb5a6;
+  --color-snow: #f3f5f1;
+  --color-glow: #f4a259;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle: var(--subtle);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-soft: var(--primary-soft);
+  --color-primary-soft-foreground: var(--primary-soft-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-terracotta: var(--terracotta);
+  --color-terracotta-foreground: var(--terracotta-foreground);
+  --color-terracotta-soft: var(--terracotta-soft);
+  --color-terracotta-soft-foreground: var(--terracotta-soft-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-topo: var(--topo);
+  --color-brand-panel: var(--brand-panel);
+  --color-brand-panel-foreground: var(--brand-panel-foreground);
+  --color-brand-panel-muted: var(--brand-panel-muted);
+  --color-brand-panel-accent: var(--brand-panel-accent);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+
+  --spacing-gutter: var(--space-gutter);
+  --spacing-section: var(--space-section);
+  --spacing-header: var(--header-height);
+
+  --default-transition-duration: var(--duration-fast);
+  --default-transition-timing-function: var(--ease-standard);
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply min-h-dvh bg-background font-sans text-foreground antialiased;
+    /* Inter: single-storey "a" off, open digits, disambiguated l/I. */
+    font-feature-settings:
+      "cv05" 1,
+      "cv08" 1,
+      "ss03" 1;
+  }
+
+  /* One focus style everywhere: visible on keyboard focus, never on click. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--primary) 25%, transparent);
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+}
+
+@layer utilities {
+  /* Every time, distance and pace uses tabular figures so columns align. */
+  .num {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum" 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

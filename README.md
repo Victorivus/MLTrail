@@ -4,6 +4,66 @@ Work in progress.
 
 Lib to process results, make analysis of Trail running races and eventually build models to predict performances.
 
+# New web app (in progress)
+
+The Streamlit app is being replaced by a FastAPI + PostgreSQL backend, a React
+front end and a background worker, specified in
+[`docs/refactor/`](docs/refactor/README.md). The new code lives in `backend/`,
+`frontend/` and `deploy/`; it runs alongside the Streamlit app until cutover
+(its Compose project is `mltrail-web`, so the two don't collide).
+
+Requirements: Docker, [uv](https://docs.astral.sh/uv/), Node 22+ and `make`
+(pnpm runs through `npx`, nothing to install).
+
+First run, with your real data:
+
+```
+make db                                 # Postgres only
+make import-legacy ADMINS=vic           # copy data/events.db into Postgres (~10 min, read-only)
+make dev                                # db + api + worker + web
+```
+
+Then open **http://localhost:8080** and sign in with an imported account (they
+keep their passwords; `ADMINS=` makes them admins), or create one with
+`make user NAME=ana EMAIL=ana@example.com ADMIN=1`. Models trained with the
+Streamlit app need one retrain: the app says so on the Model page.
+
+| Command | What it does |
+|---------|--------------|
+| `make dev` | The whole stack; the built app on :8080 (Caddy), the API on :8000 with hot reload |
+| `make web` | The front end with hot reload on http://localhost:5173 (against the same API) |
+| `make test` / `make lint` | Backend tests against Postgres / ruff, mypy --strict, import-linter |
+| `make web-test` / `make web-lint` / `make web-build` | Front-end tests / eslint, tsc, prettier / build + bundle budget |
+| `make e2e` | Browser journeys with accessibility checks against the running stack |
+| `make api-client` | Regenerate the front end's typed client after an API change |
+| `make down` | Stop the stack (data stays in Docker volumes) |
+
+### Deploying on a host that already runs a reverse proxy
+
+On a server where a shared nginx + certbot already owns ports 80/443, run
+the stack without its own edge and plug it into that proxy:
+
+```
+# on the server, in a copy of this repository
+# deploy/.env (mode 600): POSTGRES_PASSWORD=<openssl rand -hex 24>,
+#   MLTRAIL_SESSION_SECRET=<openssl rand -hex 32>, MLTRAIL_ENVIRONMENT=prod,
+#   MLTRAIL_INGESTION_DAILY_SYNC=false (or true), PROXY_NETWORK=web
+docker compose --env-file deploy/.env -f deploy/compose.yaml -f deploy/compose.proxy.yaml up -d --build
+docker compose --env-file deploy/.env -f deploy/compose.yaml -f deploy/compose.proxy.yaml run --rm \
+  -v /path/to/events.db:/import/events.db:ro migrate mltrail import-sqlite /import/events.db --admin vic
+DOMAIN=mltrail.example PROXY_DIR=/path/to/proxy deploy/proxy-enable-https.sh
+```
+
+The web container joins the proxy's Docker network as `mltrail-web`
+(`PROXY_NETWORK`, default `web`) and publishes no ports;
+`deploy/nginx/mltrail.conf` is the virtual host, and the script issues the
+certificate once the name resolves to the server.
+
+`make import-legacy` validates the copy (row counts, per-race finish times,
+1,000 sampled results) and only commits if it matches; `LEGACY_DB=…` points it
+elsewhere. The `worker` service trains models and fetches terrain tiles for
+GPX courses, so neither ever runs inside a web request.
+
 # Installation
 
 Install Poetry:
@@ -188,6 +248,16 @@ Don't hesitate to get in contact or open an issue!
 - [X] Integrate ML/AI predictors
 - [X] Before 2014 link is different (e.g. https://livetrail.net/histo/ecotrail2013/ instead of https://livetrail.net/histo/ecotrail_2013/)
 
+
+### My results
+- [ ] Add results manually (race name, date, distance, D+, finish time, position / finishers, optional splits) for races MLTrail doesn't import.
+- [ ] Add results from a link (a results page on another timing site): an intelligent parser reads the page and **proposes** the parsed result (race, course, time, position, splits), which the runner checks and edits before saving. Nothing is saved unconfirmed.
+- [ ] Schema work this needs (today every result hangs off a LiveTrail race):
+  - `results.race_id` and `results.bib` are `NOT NULL`, with `UNIQUE (race_id, bib)`, and races/events are keyed by LiveTrail codes (`UNIQUE (code, year)`, `UNIQUE (event_id, code)`). Rather than relaxing these for the scraped catalog, add a `source` (livetrail / manual / link) and an `owner_user_id` on events, races and results: user-made rows are private to their owner, never appear in the public catalog or name search, and skip the LiveTrail keys. A manual result without a bib gets a generated one.
+  - A result with only a finish time has no segments: count it in the profile totals but not in training, unless splits (or a GPX with checkpoint times) are provided.
+  - Fetching a user-supplied link from the server is an SSRF risk: allow-list timing sites (or http(s) on public addresses only), cap size and time, and never follow redirects to private networks.
+- [ ] Let a runner dismiss a suggested result ("not me") so it stops being suggested.
+- [ ] Prediction page (rename "Courses"): pick an event from a de-duplicated list (no years), then one of its races; predict on the latest edition's course. GPX upload stays as the second option.
 
 ### Scraping
 - [X] BUG: for some races, control point code is not unique since it gets revisited in different laps (e.g. event 'tapalpa23', 2023, 'enigma')

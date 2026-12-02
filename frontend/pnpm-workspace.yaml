@@ -1,0 +1,7 @@
+# pnpm settings for this package (not a multi-package workspace).
+peerDependencyRules:
+  allowedVersions:
+    # openapi-typescript 7 declares typescript ^5 but works with 6 (pnpm gen:api is tested).
+    openapi-typescript>typescript: "6"
+    # Only vitest's browser mode uses msw through @vitest/mocker; we use msw 3 directly.
+    "@vitest/mocker>msw": "3"

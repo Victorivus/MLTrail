@@ -1,0 +1,67 @@
+{
+  "greeting": {
+    "morning": "Good morning, {{name}}",
+    "afternoon": "Good afternoon, {{name}}",
+    "evening": "Good evening, {{name}}"
+  },
+  "subtitle": "Your races, your model and your next course, in one place.",
+  "search": {
+    "label": "Find a result by name",
+    "placeholder": "Search runners…",
+    "submit": "Search"
+  },
+  "model": {
+    "title": "Your model",
+    "status": "Not trained",
+    "statusActive": "Active",
+    "statusTraining": "Training",
+    "statusStale": "Needs retraining",
+    "emptyTitle": "Train a model on your own races",
+    "emptyBody": "Claim at least 3 of your results and MLTrail learns how you pace climbs, descents and long days, then predicts your splits on any course.",
+    "cta": "Find my results",
+    "readyTitle": "You're ready to train",
+    "readyBody_one": "You've selected {{count}} result for training. Train your model to get split predictions for any race or course.",
+    "readyBody_other": "You've selected {{count}} results for training. Train your model to get split predictions for any race or course.",
+    "readyCta": "Train my model",
+    "trainingTitle": "Your model is training",
+    "trainingBody": "This usually takes a few minutes. Carry on; we'll let you know when it's ready.",
+    "trainingCta": "View progress",
+    "activeTitle": "Typically within ±{{margin}} per leg",
+    "activeTitleNoMetrics": "Your model is ready",
+    "activeBody": "Your splits are predicted from how you ran your own races. Use it on any race or on a GPX course you upload.",
+    "activeCta": "Predict a course",
+    "manage": "Manage versions",
+    "staleTitle": "Your model needs retraining",
+    "staleBody": "MLTrail's prediction code was updated, so your model has to be trained again on the same races. It takes a few minutes.",
+    "staleCta": "Retrain my model",
+    "facts": {
+      "races_one": "{{count}} race",
+      "races_other": "{{count}} races",
+      "trainedOn": "Trained on",
+      "trained": "Trained"
+    },
+    "steps": {
+      "label": "How it works",
+      "claim": "Claim your results",
+      "train": "Train your model",
+      "predict": "Predict any course"
+    }
+  },
+  "courses": {
+    "title": "Saved courses",
+    "viewAll": "All courses",
+    "listLabel": "Your most recent courses",
+    "updated": "Updated {{time}}",
+    "emptyTitle": "No courses yet",
+    "emptyBody": "Upload a GPX file to see its profile, split it into segments and get a time for each.",
+    "cta": "Add a course"
+  },
+  "races": {
+    "title": "Your recent races",
+    "viewAll": "All my results",
+    "listLabel": "Your most recent claimed results",
+    "emptyTitle": "No races claimed yet",
+    "emptyBody": "Find yourself in past results and claim the races you ran. They train your model.",
+    "cta": "Find my results"
+  }
+}

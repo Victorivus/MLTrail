@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<d>
+  <points course="classic">
+    <pt idpt="0" n="Las Palmas" nc="Salida Cla" km="0" d="0" a="10" />
+    <pt idpt="21" n="Tenoya" nc="Tenoya" km="10" d="500" a="310" />
+    <pt idpt="23" n="Teror" nc="Teror" km="20.5" d="900" a="210" />
+    <pt idpt="110" n="Meta Parque Sur" nc="Meta Parqu" km="30" d="1000" a="10" />
+  </points>
+  <points course="loops">
+    <pt idpt="0" n="Lake Crossing" nc="Lake" km="0" d="0" a="1000" />
+    <pt idpt="1" n="Lake Crossing" nc="Lake" km="5" d="100" a="1000" />
+    <pt idpt="2" n="Lake Crossing" nc="Lake" km="10" d="200" a="1000" />
+    <pt idpt="3" n="1st hut" nc="1hut" km="12" d="300" a="1100" />
+    <pt idpt="4" n="1st hut" nc="1hut" km="14" d="300" a="1000" />
+  </points>
+</d>

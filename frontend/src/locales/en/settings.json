@@ -1,0 +1,43 @@
+{
+  "title": "Settings",
+  "subtitle": "Your account, your password and the devices you're signed in on.",
+  "account": {
+    "title": "Account",
+    "username": "Username",
+    "email": "Email",
+    "role": "Role"
+  },
+  "password": {
+    "title": "Password",
+    "description": "Changing your password signs you out on every other device.",
+    "current": "Current password",
+    "new": "New password",
+    "newHint": "At least 12 characters.",
+    "confirm": "Confirm new password",
+    "submit": "Update password",
+    "submitting": "Updating…",
+    "success": "Password updated. You've been signed out on your other devices.",
+    "errors": {
+      "currentRequired": "Enter your current password",
+      "currentWrong": "That isn't your current password"
+    }
+  },
+  "sessions": {
+    "title": "Active sessions",
+    "description": "Devices where you're signed in. Log out of any you don't recognise.",
+    "thisDevice": "This device",
+    "lastActive": "Active {{time}}",
+    "signedIn": "Signed in {{date}}",
+    "unknownDevice": "Unknown device",
+    "device": "{{browser}} on {{os}}",
+    "logout": "Log out",
+    "logoutLabel": "Log out {{device}}, last active {{time}}",
+    "logoutOthers": "Log out other devices",
+    "loggingOut": "Logging out…",
+    "onlyThisDevice": "You're only signed in on this device.",
+    "revoked": "That device has been signed out.",
+    "othersRevoked": "You've been signed out on all other devices.",
+    "count_one": "{{count}} session",
+    "count_other": "{{count}} sessions"
+  }
+}

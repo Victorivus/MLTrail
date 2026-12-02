@@ -1,0 +1,144 @@
+[project]
+name = "mltrail"
+version = "0.1.0"
+description = "MLTrail web API and worker"
+requires-python = ">=3.12"
+dependencies = [
+    "alembic>=1.20.0",
+    "defusedxml>=0.7.1",
+    "fastapi>=0.142.3",
+    "httpx>=0.28.1",
+    "numpy>=2.5.3",
+    "pandas>=3.0.6",
+    "psycopg[binary]>=3.3.6",
+    "pwdlib[argon2,bcrypt]>=0.3.1",
+    "pydantic-settings>=2.15.0",
+    "pydantic[email]>=2.13.5",
+    "python-multipart>=0.0.32",
+    "scikit-learn>=1.9.1",
+    "skops>=0.16.0",
+    "sqlalchemy>=2.1.4",
+    "structlog>=26.1.0",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[project.scripts]
+mltrail = "mltrail.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mltrail"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+# Fixtures use fake credentials, seeded (non-crypto) randomness and SQL from constants.
+"tests/**" = ["S101", "S105", "S106", "S311", "S608"]
+
+[tool.mypy]
+strict = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+# No type information published; their objects are typed Any at our boundary.
+module = ["sklearn.*", "skops.*"]
+ignore_missing_imports = true
+
+[tool.importlinter]
+root_package = "mltrail"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "domain is pure: nothing else from mltrail, no frameworks or I/O"
+type = "forbidden"
+source_modules = ["mltrail.domain"]
+# List every other top-level package here as it is added.
+forbidden_modules = [
+    "mltrail.accounts",
+    "mltrail.api",
+    "mltrail.catalog",
+    "mltrail.cli",
+    "mltrail.core",
+    "mltrail.db",
+    "mltrail.ingestion",
+    "mltrail.jobs",
+    "mltrail.ml",
+    "mltrail.terrain",
+    "fastapi",
+    "starlette",
+    "sqlalchemy",
+    "psycopg",
+    "httpx",
+    "urllib",
+    "http",
+    "socket",
+    "os",
+    "pathlib",
+    "shutil",
+    "tempfile",
+    "io",
+]
+# Third-party libraries (pandas, numpy) import some of these internally; only direct
+# imports from the domain count.
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "nothing imports the API layer"
+type = "forbidden"
+source_modules = [
+    "mltrail.accounts",
+    "mltrail.catalog",
+    "mltrail.core",
+    "mltrail.db",
+    "mltrail.domain",
+    "mltrail.ingestion",
+    "mltrail.jobs",
+    "mltrail.terrain",
+]
+forbidden_modules = ["mltrail.api"]
+
+[[tool.importlinter.contracts]]
+name = "ingestion stands alone: not the worker, ML, accounts or the HTTP API"
+type = "forbidden"
+source_modules = ["mltrail.ingestion"]
+forbidden_modules = [
+    "mltrail.accounts",
+    "mltrail.api",
+    "mltrail.catalog",
+    "mltrail.cli",
+    "mltrail.courses",
+    "mltrail.jobs",
+    "mltrail.ml",
+    "mltrail.terrain",
+    "fastapi",
+    "starlette",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = [
+    "error",
+    # Reflection can't parse the trigram index's operator class; it's excluded from the
+    # drift check and tested directly (see mltrail.db.session.include_in_autogenerate).
+    "ignore:Expression #1 .* gin_trgm_ops:UserWarning",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.13.1",
+    "import-linter>=2.15",
+    "mypy>=2.4.0",
+    "pandas-stubs>=3.0.5.260914",
+    "pytest>=9.1.1",
+    "ruff>=0.16.10",
+    "types-defusedxml>=0.7.0.20260504",
+]

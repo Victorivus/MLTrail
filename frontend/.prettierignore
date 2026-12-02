@@ -1,0 +1,9 @@
+dist
+coverage
+pnpm-lock.yaml
+src/routeTree.gen.ts
+# Generated from the backend (make api-client).
+openapi.json
+src/lib/api/schema.d.ts
+playwright-report/
+test-results/

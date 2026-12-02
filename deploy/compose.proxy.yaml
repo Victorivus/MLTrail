@@ -1,0 +1,22 @@
+# Run behind an existing reverse proxy that terminates TLS (for example a shared nginx with
+# certbot), instead of letting this stack's Caddy own ports 80/443:
+#
+#   docker compose --env-file deploy/.env -f deploy/compose.yaml -f deploy/compose.proxy.yaml up -d
+#
+# The web service publishes nothing; it joins the proxy's Docker network (PROXY_NETWORK,
+# default "web") as "mltrail-web", and the proxy forwards to http://mltrail-web:8080.
+# See deploy/nginx/mltrail.conf for the matching nginx virtual host.
+services:
+  web:
+    environment:
+      SITE_ADDRESS: ":8080"
+    ports: !reset []
+    networks:
+      default:
+      proxy:
+        aliases: [mltrail-web]
+
+networks:
+  proxy:
+    name: ${PROXY_NETWORK:-web}
+    external: true
