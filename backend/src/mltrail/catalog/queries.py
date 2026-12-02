@@ -17,6 +17,7 @@ from mltrail.db.models import (
     Result,
     ResultStatus,
     TimingPoint,
+    UserResult,
 )
 from mltrail.domain import results as analysis_mod
 from mltrail.domain.exceptions import NotFound, ValidationFailed
@@ -198,6 +199,42 @@ def race_table(db: Session, race_id: int, points: list[ControlPoint]) -> RaceTab
 # Matches considered for ranking. A rare name has far fewer; a common one ("martin") has
 # ~150k, where any 5,000 still hold plenty of perfect matches, and scoring them all took >1 s.
 SEARCH_CANDIDATES = 5000
+
+
+def suggest_results(db: Session, *, user_id: int, limit: int) -> list[Row[Result, Race, Event]]:
+    """Unclaimed results under exactly the name (accents and case aside) on the user's claims.
+
+    Only claims with both a surname and a given name count, so a bare surname suggests nothing.
+    """
+    names = list(
+        db.scalars(
+            select(name_search_expr)
+            .join(UserResult, UserResult.result_id == Result.id)
+            .where(
+                UserResult.user_id == user_id,
+                Result.surname.is_not(None),
+                Result.name.is_not(None),
+            )
+            .distinct()
+        )
+    )
+    if not names:
+        return []
+    claimed = select(UserResult.result_id).where(UserResult.user_id == user_id)
+    return list(
+        db.execute(
+            select(Result, Race, Event)
+            .join(Race, Race.id == Result.race_id)
+            .join(Event, Event.id == Race.event_id)
+            .where(
+                name_search_expr.in_(names),
+                Result.hidden.is_(False),
+                Result.id.not_in(claimed),
+            )
+            .order_by(Race.start_at.desc().nulls_last(), Event.year.desc(), Result.id)
+            .limit(limit)
+        ).all()
+    )
 
 
 def search_results(db: Session, *, q: str, limit: int) -> list[Row[Result, Race, Event, float]]:

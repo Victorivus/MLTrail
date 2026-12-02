@@ -1064,6 +1064,7 @@ export function mockClaimedResults(): MyResult[] {
       position: r.position[index] ?? null,
       distance_km: def.distanceKm,
       elevation_gain_m: def.gainM,
+      finishers: r.status.filter((status) => status === "finished").length,
       include_in_training: true,
       added_at: "2026-09-12T08:30:00Z",
     },

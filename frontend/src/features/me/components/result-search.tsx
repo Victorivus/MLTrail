@@ -32,6 +32,8 @@ export interface ResultSearchProps {
   term: string;
   /** Result ids the user has claimed. */
   claimedIds: ReadonlySet<number>;
+  /** In its own card (default) or bare, inside a dialog that already titles it. */
+  framed?: boolean;
 }
 
 function HitRow({ hit, claimed }: { hit: SearchHit; claimed: boolean }) {
@@ -115,7 +117,13 @@ function HitRow({ hit, claimed }: { hit: SearchHit; claimed: boolean }) {
   );
 }
 
-export function ResultSearch({ value, onChange, term, claimedIds }: ResultSearchProps) {
+export function ResultSearch({
+  value,
+  onChange,
+  term,
+  claimedIds,
+  framed = true,
+}: ResultSearchProps) {
   const { t } = useTranslation("me");
   const inputId = useId();
   const hintId = useId();
@@ -174,6 +182,63 @@ export function ResultSearch({ value, onChange, term, claimedIds }: ResultSearch
     );
   }
 
+  const field = (
+    <div className="space-y-2">
+      <Label htmlFor={inputId}>{t("results.search.label")}</Label>
+      <div className="relative">
+        <SearchIcon
+          className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+          aria-hidden
+        />
+        <Input
+          id={inputId}
+          type="search"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={t("results.search.placeholder")}
+          aria-describedby={hintId}
+          autoComplete="off"
+          spellCheck={false}
+          className="h-11 pr-10 pl-9 [&::-webkit-search-cancel-button]:hidden"
+        />
+        <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center">
+          {busy ? (
+            <LoaderCircleIcon
+              className="m-2 size-4 animate-spin text-muted-foreground motion-reduce:animate-none"
+              aria-hidden
+            />
+          ) : value ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={() => onChange("")}
+              aria-label={t("results.search.clear")}
+            >
+              <XIcon aria-hidden />
+            </Button>
+          ) : null}
+        </span>
+      </div>
+      <p id={hintId} className="num text-xs text-muted-foreground" aria-live="polite">
+        {active && search.data && !typing
+          ? t("results.search.count", { count: search.data.length, q: term.trim() })
+          : busy
+            ? t("results.search.searching")
+            : t("results.search.hint")}
+      </p>
+    </div>
+  );
+
+  if (!framed) {
+    return (
+      <div className="space-y-4">
+        {field}
+        {body}
+      </div>
+    );
+  }
+
   return (
     <Card>
       <CardHeader>
@@ -181,51 +246,7 @@ export function ResultSearch({ value, onChange, term, claimedIds }: ResultSearch
         <CardDescription>{t("results.search.description")}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor={inputId}>{t("results.search.label")}</Label>
-          <div className="relative">
-            <SearchIcon
-              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-              aria-hidden
-            />
-            <Input
-              id={inputId}
-              type="search"
-              value={value}
-              onChange={(event) => onChange(event.target.value)}
-              placeholder={t("results.search.placeholder")}
-              aria-describedby={hintId}
-              autoComplete="off"
-              spellCheck={false}
-              className="h-11 pr-10 pl-9 [&::-webkit-search-cancel-button]:hidden"
-            />
-            <span className="absolute top-1/2 right-1.5 flex -translate-y-1/2 items-center">
-              {busy ? (
-                <LoaderCircleIcon
-                  className="m-2 size-4 animate-spin text-muted-foreground motion-reduce:animate-none"
-                  aria-hidden
-                />
-              ) : value ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => onChange("")}
-                  aria-label={t("results.search.clear")}
-                >
-                  <XIcon aria-hidden />
-                </Button>
-              ) : null}
-            </span>
-          </div>
-          <p id={hintId} className="num text-xs text-muted-foreground" aria-live="polite">
-            {active && search.data && !typing
-              ? t("results.search.count", { count: search.data.length, q: term.trim() })
-              : busy
-                ? t("results.search.searching")
-                : t("results.search.hint")}
-          </p>
-        </div>
+        {field}
         {body}
       </CardContent>
     </Card>

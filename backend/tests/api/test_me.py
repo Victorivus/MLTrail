@@ -116,6 +116,51 @@ def test_claim_list_toggle_and_unclaim(client: TestClient, db_session: Session, 
     assert [i["result_id"] for i in client.get("/api/me/results").json()["items"]] == [ids[0]]
 
 
+def test_results_carry_the_race_finisher_count(
+    client: TestClient, db_session: Session, csrf: str
+) -> None:
+    ids = seed_races(db_session, races=1, runners=6)
+    mine = db_session.get(Result, ids[0])
+    assert mine is not None
+    other = db_session.scalars(select(Result).where(Result.race_id == mine.race_id)).all()
+    other[-1].status = ResultStatus.DNF
+    db_session.flush()
+    claim(client, csrf, ids)
+
+    [item] = client.get("/api/me/results").json()["items"]
+
+    assert item["finishers"] == 5
+
+
+def test_suggestions_match_the_name_on_my_claims(
+    client: TestClient, db_session: Session, csrf: str
+) -> None:
+    ids = seed_races(db_session, races=2, runners=4)
+    mine, same_name = (db_session.get(Result, i) for i in ids)
+    assert mine is not None and same_name is not None
+    mine.surname, mine.name = "NÀCHER CASTELLET", "Víctor"
+    # The same runner in another race, written without accents: suggested.
+    same_name.surname, same_name.name = "NACHER CASTELLET", "victor"
+    race_id = mine.race_id
+    relatives = db_session.scalars(
+        select(Result).where(Result.race_id == race_id, Result.id != mine.id)
+    ).all()
+    # A relative (other given name) and a hidden duplicate are not suggested.
+    relatives[0].surname, relatives[0].name = "NACHER CASTELLET", "Olga"
+    relatives[1].surname, relatives[1].name = "Nacher Castellet", "Victor"
+    relatives[1].hidden = True
+    db_session.flush()
+
+    assert client.get("/api/me/results/suggestions").json()["items"] == []  # nothing claimed
+
+    claim(client, csrf, [mine.id])
+    suggested = client.get("/api/me/results/suggestions").json()["items"]
+    assert [s["result_id"] for s in suggested] == [same_name.id]
+
+    claim(client, csrf, [same_name.id])
+    assert client.get("/api/me/results/suggestions").json()["items"] == []
+
+
 def test_unknown_or_hidden_results_cannot_be_claimed(
     client: TestClient, db_session: Session, csrf: str
 ) -> None:

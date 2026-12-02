@@ -342,6 +342,8 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
     return [...claims.entries()]
       .map(([id, claim]): MyResult => ({
         ...byId.get(id)!,
+        // A plausible field size per race, for "412 / 1,600" and the top-% chip.
+        finishers: 1_000 + (byId.get(id)!.race_id % 7) * 150,
         include_in_training: claim.include,
         added_at: claim.addedAt,
       }))
@@ -423,6 +425,20 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
       const items = results
         .filter((result) => matches(query, words(`${result.surname ?? ""} ${result.name ?? ""}`)))
         .slice(0, limit);
+      return response(200).json({ items });
+    }),
+
+    http.get("/api/me/results/suggestions", async ({ request, response }) => {
+      await track(request);
+      if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
+      const fullName = (r: SearchHit) => words(`${r.surname ?? ""} ${r.name ?? ""}`).join(" ");
+      const mine = new Set(
+        [...claims.keys()]
+          .map((id) => byId.get(id)!)
+          .filter((r) => r.surname && r.name)
+          .map(fullName),
+      );
+      const items = results.filter((r) => !claims.has(r.result_id) && mine.has(fullName(r)));
       return response(200).json({ items });
     }),
 

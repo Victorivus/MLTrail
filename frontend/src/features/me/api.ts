@@ -23,6 +23,7 @@ import { isInFlight, readMetrics, sortModels } from "./model-status";
 export const meKeys = {
   all: ["me"] as const,
   results: ["me", "results"] as const,
+  suggestions: ["me", "results", "suggestions"] as const,
   models: ["me", "models"] as const,
   model: (id: string) => ["me", "models", "detail", id] as const,
   search: (q: string) => ["results", "search", q] as const,
@@ -61,6 +62,15 @@ export function useMyResults() {
   return useQuery({
     queryKey: meKeys.results,
     queryFn: () => unwrap(api.GET("/api/me/results")),
+  });
+}
+
+/** Unclaimed results under the same name as the user's claims. */
+export function useResultSuggestions() {
+  const api = useApi();
+  return useQuery({
+    queryKey: meKeys.suggestions,
+    queryFn: async () => (await unwrap(api.GET("/api/me/results/suggestions"))).items,
   });
 }
 
@@ -104,6 +114,8 @@ function claimFromHit(hit: SearchHit): MyResult {
     race_start_at: hit.race_start_at,
     distance_km: hit.distance_km,
     elevation_gain_m: hit.elevation_gain_m,
+    // Unknown until the server answers; the refetch after the claim fills it in.
+    finishers: 0,
   };
 }
 
@@ -130,12 +142,25 @@ export function useClaimResult() {
     mutationFn: async (hit: SearchHit) => {
       await unwrap(api.POST("/api/me/results", { body: { result_ids: [hit.result_id] } }));
     },
-    onMutate: (hit) =>
-      editResults(queryClient, (items) =>
+    onMutate: async (hit) => {
+      await queryClient.cancelQueries({ queryKey: meKeys.suggestions });
+      const suggested = queryClient.getQueryData<SearchHit[]>(meKeys.suggestions);
+      if (suggested) {
+        queryClient.setQueryData(
+          meKeys.suggestions,
+          suggested.filter((item) => item.result_id !== hit.result_id),
+        );
+      }
+      const rollback = await editResults(queryClient, (items) =>
         items.some((item) => item.result_id === hit.result_id)
           ? items
           : [claimFromHit(hit), ...items],
-      ),
+      );
+      return () => {
+        rollback();
+        queryClient.setQueryData(meKeys.suggestions, suggested);
+      };
+    },
     onError: (_error, _hit, rollback) => rollback?.(),
     onSettled: () => queryClient.invalidateQueries({ queryKey: meKeys.results }),
   });

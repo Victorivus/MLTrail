@@ -127,6 +127,19 @@
   --font-sans:
     "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+  /* Display face of the My results profile (loaded by that page only). */
+  --font-display: "Outfit Variable", var(--font-sans);
+
+  /* The alpine profile band: the same night-forest in both themes. */
+  --color-forest: #10241a;
+  --color-forest-2: #183526;
+  --color-forest-line: #1d3a2a;
+  --color-moss: #2f6b47;
+  --color-moss-2: #3a7d54;
+  --color-moss-3: #24503a;
+  --color-lichen: #9fb5a6;
+  --color-snow: #f3f5f1;
+  --color-glow: #f4a259;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);

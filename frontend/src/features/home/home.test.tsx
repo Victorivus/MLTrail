@@ -102,7 +102,8 @@ describe("home", () => {
     await user.type(await screen.findByLabelText("Find a result by name"), "garcia");
     await user.click(screen.getByRole("button", { name: "Search" }));
 
-    expect(await screen.findByRole("heading", { level: 1, name: "My results" })).toBeVisible();
+    // My results opens with its search dialog, prefilled.
+    expect(await screen.findByRole("dialog", { name: "Add results" })).toBeVisible();
     expect(location().search).toEqual({ q: "garcia" });
     expect(screen.getByLabelText("Runner name")).toHaveValue("garcia");
   });

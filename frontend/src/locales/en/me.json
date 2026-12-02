@@ -11,7 +11,6 @@
   "eventYear": "{{event}} {{year}}",
   "results": {
     "title": "My results",
-    "description": "Find yourself in past races, claim your results and choose which ones teach your model how you run.",
     "search": {
       "title": "Find your results",
       "description": "Search by name across every imported race. Accents and small typos are fine.",
@@ -32,30 +31,62 @@
       "claimFailed": "We couldn't save that change. Try again."
     },
     "claimed": {
-      "title": "Your results",
-      "description": "Switch on the results that should train your model.",
       "listLabel": "Your claimed results",
       "selected_one": "{{count}} of {{total}} used for training",
       "selected_other": "{{count}} of {{total}} used for training",
       "needMore_one": "Select {{count}} more to train a model",
       "needMore_other": "Select {{count}} more to train a model",
-      "ready": "Ready to train",
       "useForTraining": "Use for training",
       "useForTrainingLabel": "Use for training: {{race}}, {{event}}",
       "remove": "Remove",
       "removeLabel": "Remove {{race}}, {{event}} from my results",
       "emptyTitle": "No results claimed yet",
       "emptyBody": "Search for your name and press “This is me” on each race you ran.",
-      "trainCta": "Go to my model"
+      "trainCta": "Go to my model",
+      "emptyCta": "Find your results"
     },
-    "guide": {
-      "title": "What makes a good training set",
-      "minimum": "At least {{min}} results",
-      "minimumBody": "The model needs a few races to tell your pacing apart from the course's difficulty.",
-      "variety": "Varied races beat repeats",
-      "varietyBody": "Short and long, steep and runnable: each new kind of race teaches it something three editions of the same one can't.",
-      "recent": "Recent form counts",
-      "recentBody": "Switch off old races that no longer reflect how you run. They stay claimed, just unused."
+    "add": "Add results",
+    "stats": {
+      "label": "Your racing in numbers",
+      "climbed": "climbed",
+      "climbedUnit": "D+",
+      "everests": "{{count}}× Everest",
+      "raced": "raced",
+      "onFeet": "on your feet",
+      "onFeetValue": "{{days}}d {{hours}}h",
+      "hours_one": "{{count}} hour of racing",
+      "hours_other": "{{count}} hours of racing",
+      "best": "best finish, {{race}}",
+      "bestValue": "top {{pct}}%",
+      "behind_one": "{{formatted}} runner finished behind you",
+      "behind_other": "{{formatted}} runners finished behind you"
+    },
+    "skyline": "Your finished races as mountains, oldest first: width is the distance, height the climb.",
+    "suggestions": {
+      "title_one": "We found {{count}} more result that looks like yours",
+      "title_other": "We found {{count}} more results that look like yours",
+      "body": "Matched on the name on your results. Only add the ones that are really you.",
+      "addAll": "Add all",
+      "add": "Add",
+      "addLabel": "Add {{race}}, {{event}}",
+      "listLabel": "Suggested results"
+    },
+    "table": {
+      "date": "Date",
+      "race": "Race",
+      "time": "Time",
+      "position": "Position",
+      "rank": "Rank",
+      "model": "Model",
+      "positionOf": "{{position}} / {{finishers}}",
+      "top": "top {{pct}}%",
+      "races_one": "{{count}} race",
+      "races_other": "{{count}} races"
+    },
+    "dialog": {
+      "title": "Add results",
+      "description": "Search by name across every imported race and mark the ones you ran with “This is me”.",
+      "done": "Done"
     }
   },
   "model": {

@@ -7,12 +7,14 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Response
 from pydantic import ConfigDict, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.orm import aliased
 
-from mltrail.api.catalog import EventOut
+from mltrail.api.catalog import EventOut, SearchHit, SearchResults
 from mltrail.api.deps import AuthDep, SessionDep
 from mltrail.api.schemas import Schema
+from mltrail.catalog import queries
 from mltrail.db.models import Event, Model, ModelStatus, Race, Result, ResultStatus, UserResult
 from mltrail.domain.exceptions import NotFound, ValidationFailed
 from mltrail.ml import artifacts, registry
@@ -36,6 +38,8 @@ class MyResult(Schema):
     race_start_at: datetime | None
     distance_km: float | None
     elevation_gain_m: int | None
+    # Everyone who finished the race, for "203 / 970" and the share of the field behind.
+    finishers: int
 
 
 class MyResults(Schema):
@@ -44,8 +48,15 @@ class MyResults(Schema):
 
 
 def _my_results(db: SessionDep, user_id: int, result_id: int | None = None) -> list[MyResult]:
+    other = aliased(Result)
+    finishers = (
+        select(func.count())
+        .where(other.race_id == Race.id, other.status == ResultStatus.FINISHED)
+        .correlate(Race)
+        .scalar_subquery()
+    )
     statement = (
-        select(UserResult, Result, Race, Event)
+        select(UserResult, Result, Race, Event, finishers)
         .join(Result, Result.id == UserResult.result_id)
         .join(Race, Race.id == Result.race_id)
         .join(Event, Event.id == Race.event_id)
@@ -71,8 +82,9 @@ def _my_results(db: SessionDep, user_id: int, result_id: int | None = None) -> l
             race_start_at=race.start_at,
             distance_km=float(race.distance_km) if race.distance_km is not None else None,
             elevation_gain_m=race.elevation_gain_m,
+            finishers=finished,
         )
-        for claim, result, race, event in db.execute(statement)
+        for claim, result, race, event, finished in db.execute(statement)
     ]
 
 
@@ -80,6 +92,35 @@ def _my_results(db: SessionDep, user_id: int, result_id: int | None = None) -> l
 def list_my_results(auth: AuthDep, db: SessionDep) -> MyResults:
     return MyResults(
         items=_my_results(db, auth.user.id), min_training_results=registry.MIN_TRAINING_RESULTS
+    )
+
+
+SUGGESTION_LIMIT = 20
+
+
+@router.get("/results/suggestions")
+def suggest_results(auth: AuthDep, db: SessionDep) -> SearchResults:
+    """Unclaimed results under the same name as the caller's claims (accents and case aside)."""
+    rows = queries.suggest_results(db, user_id=auth.user.id, limit=SUGGESTION_LIMIT)
+    return SearchResults(
+        items=[
+            SearchHit(
+                result_id=result.id,
+                surname=result.surname,
+                name=result.name,
+                bib=result.bib,
+                status=result.status,
+                finish_seconds=result.finish_seconds,
+                position=result.position,
+                event=EventOut.model_validate(event),
+                race_id=race.id,
+                race_name=race.name,
+                race_start_at=race.start_at,
+                distance_km=float(race.distance_km) if race.distance_km is not None else None,
+                elevation_gain_m=race.elevation_gain_m,
+            )
+            for result, race, event in rows
+        ]
     )
 
 
