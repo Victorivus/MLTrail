@@ -184,6 +184,8 @@ class Result(Base):
             "results_name_trgm", text(f"{NAME_SEARCH_EXPR} gin_trgm_ops"), postgresql_using="gin"
         ),
         *_private_row_rules("results"),
+        CheckConstraint("reported_sex_finishers > 0", name="reported_sex_finishers"),
+        CheckConstraint("reported_category_finishers > 0", name="reported_category_finishers"),
     )
 
     id: Mapped[int] = _identity_pk()
@@ -198,6 +200,9 @@ class Result(Base):
     position: Mapped[int | None] = mapped_column(Integer)
     sex_position: Mapped[int | None] = mapped_column(Integer)
     category_position: Mapped[int | None] = mapped_column(Integer)
+    # Added by hand only: how many finished in the runner's sex and category, as reported.
+    reported_sex_finishers: Mapped[int | None] = mapped_column(Integer)
+    reported_category_finishers: Mapped[int | None] = mapped_column(Integer)
     status: Mapped[ResultStatus] = mapped_column(
         _pg_enum(ResultStatus, "result_status"), server_default=ResultStatus.UNKNOWN.value
     )

@@ -19,6 +19,21 @@ async function enableMocking(): Promise<void> {
   await startMockWorker();
 }
 
+/**
+ * After a deploy, a tab opened earlier still asks for the old build's lazy chunks, which
+ * are gone (404). Vite reports that as "vite:preloadError": reload once to get the new
+ * build, instead of showing the error page. The flag stops a loop if the chunk is
+ * missing for another reason.
+ */
+const RELOADED_KEY = "mltrail:chunk-reload";
+window.addEventListener("vite:preloadError", (event) => {
+  if (sessionStorage.getItem(RELOADED_KEY)) return;
+  sessionStorage.setItem(RELOADED_KEY, "1");
+  event.preventDefault();
+  window.location.reload();
+});
+window.setTimeout(() => sessionStorage.removeItem(RELOADED_KEY), 10_000);
+
 const container = document.getElementById("root");
 if (!container) throw new Error("#root is missing from index.html");
 

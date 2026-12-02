@@ -143,6 +143,11 @@ function claimFromHit(hit: SearchHit): MyResult {
     status: hit.status,
     finish_seconds: hit.finish_seconds,
     position: hit.position,
+    // Not in a search hit; the refetch after the claim brings them.
+    sex_position: null,
+    category_position: null,
+    sex_finishers: null,
+    category_finishers: null,
     event: hit.event,
     race_id: hit.race_id,
     race_name: hit.race_name,

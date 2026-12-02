@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { formatDistance, formatDuration, formatElevation } from "@/lib/format";
@@ -17,7 +18,8 @@ export interface PaceCardProps {
 
 /**
  * A compact, black-on-white pace card for printing (and cutting out). Hidden
- * on screen; course-viz.css prints only this when it is on the page.
+ * on screen; course-viz.css prints only this when it is on the page. Portalled to <body>,
+ * so the rest of the page can be left out of the print entirely.
  */
 export function PaceCard({
   courseName,
@@ -29,7 +31,7 @@ export function PaceCard({
   loss,
 }: PaceCardProps) {
   const { t } = useTranslation("courses");
-  return (
+  return createPortal(
     <section className="pace-card num hidden text-[10pt] text-black" aria-hidden>
       <header className="mb-3 flex items-end justify-between gap-4 border-b-2 border-black pb-2">
         <div>
@@ -82,6 +84,7 @@ export function PaceCard({
           ))}
         </tbody>
       </table>
-    </section>
+    </section>,
+    document.body,
   );
 }

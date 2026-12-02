@@ -288,6 +288,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/edition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Picker Edition
+         * @description One edition of an event, as the picker shows it.
+         */
+        get: operations["picker_edition_api_events_edition_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events/latest": {
         parameters: {
             query?: never;
@@ -1168,6 +1188,10 @@ export interface components {
          * @description A result for a race MLTrail doesn't import. Only its owner can ever see it.
          */
         ManualResultIn: {
+            /** Category Finishers */
+            category_finishers?: number | null;
+            /** Category Position */
+            category_position?: number | null;
             /** Country */
             country?: string | null;
             /** Distance Km */
@@ -1189,6 +1213,10 @@ export interface components {
             race_date: string;
             /** Race Name */
             race_name: string;
+            /** Sex Finishers */
+            sex_finishers?: number | null;
+            /** Sex Position */
+            sex_position?: number | null;
             /**
              * Status
              * @enum {string}
@@ -1200,6 +1228,10 @@ export interface components {
          * @description The fields to change; the result they make is checked like a new one.
          */
         ManualResultPatch: {
+            /** Category Finishers */
+            category_finishers?: number | null;
+            /** Category Position */
+            category_position?: number | null;
             /** Country */
             country?: string | null;
             /** Distance Km */
@@ -1218,6 +1250,10 @@ export interface components {
             race_date?: string | null;
             /** Race Name */
             race_name?: string | null;
+            /** Sex Finishers */
+            sex_finishers?: number | null;
+            /** Sex Position */
+            sex_position?: number | null;
             /** Status */
             status?: ("finished" | "dnf") | null;
         };
@@ -1314,6 +1350,10 @@ export interface components {
             added_at: string;
             /** Bib */
             bib: string;
+            /** Category Finishers */
+            category_finishers: number | null;
+            /** Category Position */
+            category_position: number | null;
             /** Distance Km */
             distance_km: number | null;
             /** Elevation Gain M */
@@ -1337,6 +1377,10 @@ export interface components {
             race_start_at: string | null;
             /** Result Id */
             result_id: number;
+            /** Sex Finishers */
+            sex_finishers: number | null;
+            /** Sex Position */
+            sex_position: number | null;
             source: components["schemas"]["Source"];
             status: components["schemas"]["ResultStatus"];
             /** Surname */
@@ -1417,6 +1461,8 @@ export interface components {
             races: components["schemas"]["PickerRace"][];
             /** Year */
             year: number;
+            /** Years */
+            years: number[];
         };
         /** PickerEventList */
         PickerEventList: {
@@ -4676,6 +4722,139 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    picker_edition_api_events_edition_get: {
+        parameters: {
+            query: {
+                code: string;
+                year: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickerEvent"];
                 };
             };
             /** @description Bad Request */

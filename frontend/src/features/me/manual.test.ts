@@ -17,6 +17,10 @@ const FILLED: ManualValues = {
   finishTime: "15:02",
   position: "42",
   finishers: "380",
+  sexPosition: "9",
+  sexFinishers: "61",
+  categoryPosition: "",
+  categoryFinishers: "",
 };
 
 describe("manual result form", () => {
@@ -33,6 +37,10 @@ describe("manual result form", () => {
         finish_seconds: 15 * 3600 + 2 * 60,
         position: 42,
         finishers: 380,
+        sex_position: 9,
+        sex_finishers: 61,
+        category_position: null,
+        category_finishers: null,
       },
     });
   });
@@ -64,6 +72,12 @@ describe("manual result form", () => {
     [{ finishTime: "337:00:00" }, { finishTime: "timeRange" }],
     [{ position: "0" }, { position: "placeRange" }],
     [{ position: "381" }, { position: "positionPastField" }],
+    [{ sexPosition: "62" }, { sexPosition: "positionPastField" }],
+    [{ categoryPosition: "5", categoryFinishers: "4" }, { categoryPosition: "positionPastField" }],
+    [{ sexPosition: "43", sexFinishers: "" }, { sexPosition: "positionPastOverall" }],
+    [{ categoryPosition: "43" }, { categoryPosition: "positionPastOverall" }],
+    [{ sexFinishers: "381" }, { sexFinishers: "fieldPastRace" }],
+    [{ categoryFinishers: "x" }, { categoryFinishers: "number" }],
   ])("flags %o", (changes, errors) => {
     expect(validateManual({ ...FILLED, ...changes }, TODAY)).toEqual({ errors });
   });
@@ -71,7 +85,14 @@ describe("manual result form", () => {
   it("sends a DNF without time or place, whatever was typed before", () => {
     const result = validateManual({ ...FILLED, status: "dnf", finishTime: "oops" }, TODAY);
     expect(result).toMatchObject({
-      body: { status: "dnf", finish_seconds: null, position: null, finishers: null },
+      body: {
+        status: "dnf",
+        finish_seconds: null,
+        position: null,
+        finishers: null,
+        sex_position: null,
+        sex_finishers: null,
+      },
     });
   });
 
@@ -86,6 +107,10 @@ describe("manual result form", () => {
       finish_seconds: 100 * 3600 + 5,
       position: null,
       finishers: 0,
+      sex_position: 7,
+      sex_finishers: 40,
+      category_position: null,
+      category_finishers: null,
     } as MyResult;
     expect(valuesFrom(saved)).toEqual({
       eventName: "Ultra des Fagnes",
@@ -98,6 +123,10 @@ describe("manual result form", () => {
       finishTime: "100:00:05",
       position: "",
       finishers: "",
+      sexPosition: "7",
+      sexFinishers: "40",
+      categoryPosition: "",
+      categoryFinishers: "",
     });
   });
 });

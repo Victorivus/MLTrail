@@ -293,6 +293,18 @@ describe("prediction", () => {
     expect(screen.getByText("Read this prediction with care")).toBeInTheDocument();
   });
 
+  it("prints the splits as a card", async () => {
+    const print = vi.spyOn(window, "print").mockImplementation(() => undefined);
+    const { user } = renderApp("/races/42?tab=predict");
+    await user.click(await screen.findByRole("button", { name: "Print" }));
+    expect(print).toHaveBeenCalledOnce();
+    // The card is portalled to <body>, hidden on screen and shown only in print.
+    const card = document.querySelector("[data-pace-card]");
+    expect(card).toHaveTextContent("Your splits for");
+    expect(card?.querySelectorAll("tbody tr").length).toBeGreaterThan(0);
+    print.mockRestore();
+  });
+
   it("asks to train a model when there is none", async () => {
     renderApp(`/races/${NO_MODEL_RACE_ID}?tab=predict`);
     expect(await screen.findByText("Train your model first")).toBeInTheDocument();

@@ -1,6 +1,15 @@
+import "../objective/print.css";
+
 import { Link } from "@tanstack/react-router";
-import { ArrowRightIcon, RotateCwIcon, SparklesIcon, TriangleAlertIcon } from "lucide-react";
+import {
+  ArrowRightIcon,
+  PrinterIcon,
+  RotateCwIcon,
+  SparklesIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import { useMemo } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 
 import { EmptyState } from "@/components/states/empty-state";
@@ -214,12 +223,18 @@ function PredictionView({
           <span className="font-mono text-xs text-muted-foreground">
             {t("predict.modelVersion", { id: prediction.model_id.slice(0, 8) })}
           </span>
+          <Button variant="outline" size="sm" onClick={() => window.print()}>
+            <PrinterIcon aria-hidden />
+            {t("predict.print")}
+          </Button>
           <Button variant="outline" size="sm" onClick={onRerun} disabled={refetching}>
             <RotateCwIcon className={cn(refetching && "animate-spin")} aria-hidden />
             {refetching ? t("predict.running") : t("predict.rerun")}
           </Button>
         </div>
       </section>
+
+      <PrintedSplits race={race} rows={rows} total={total} timeZone={timeZone} />
 
       {prediction.warnings.length > 0 ? (
         <Alert variant="warning">
@@ -371,5 +386,73 @@ function PredictionView({
         />
       ) : null}
     </div>
+  );
+}
+
+/** Hidden on screen; the only thing printed from this tab (see objective/print.css). */
+function PrintedSplits({
+  race,
+  rows,
+  total,
+  timeZone,
+}: {
+  race: RaceDetail;
+  rows: readonly SegmentRow[];
+  total: number;
+  timeZone: string;
+}) {
+  const { t } = useTranslation("races");
+  const cell = "border border-black/30 px-2 py-1";
+  // Portalled to <body> so it prints from the top of the first page.
+  return createPortal(
+    <div data-pace-card className="num hidden bg-white text-[10pt] text-black print:block">
+      <h2 className="text-lg font-semibold">{t("predict.cardTitle", { race: race.name })}</h2>
+      <p className="mb-3 text-sm">
+        {race.event.name} {race.event.year} · {t("predict.total")} {formatDuration(total)}
+      </p>
+      <table className="w-full border-collapse">
+        <thead>
+          <tr>
+            {[
+              t("predict.segment"),
+              t("predict.distance"),
+              t("predict.gainLoss"),
+              t("predict.time"),
+              t("predict.cumulative"),
+              t("predict.timeOfDay"),
+            ].map((label, i) => (
+              <th
+                key={label}
+                className={`${cell} font-medium ${i === 0 ? "text-left" : "text-right"}`}
+              >
+                {label}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((row, i) => (
+            <tr key={i}>
+              <th scope="row" className={`${cell} text-left font-normal`}>
+                {row.to}
+              </th>
+              <td className={`${cell} text-right`}>{formatDistance(row.dist)}</td>
+              <td className={`${cell} text-right`}>
+                {formatElevation(row.gain, { signed: true })} /{" "}
+                {formatElevation(-row.loss, { signed: true })}
+              </td>
+              <td className={`${cell} text-right`}>{formatDuration(row.seconds)}</td>
+              <td className={`${cell} text-right font-semibold`}>
+                {formatDuration(row.cumulative)}
+              </td>
+              <td className={`${cell} text-right`}>
+                {formatTimeOfDay(row.clock, { timeZone, seconds: false })}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>,
+    document.body,
   );
 }

@@ -14,7 +14,7 @@ async function fill(user: UserEvent, dialog: HTMLElement, fields: Record<string,
   for (const [label, value] of Object.entries(fields)) {
     const input = within(dialog).getByLabelText(label);
     await user.clear(input);
-    await user.type(input, value);
+    if (value) await user.type(input, value);
   }
 }
 
@@ -26,7 +26,11 @@ const FAGNES = {
   "Elevation gain (m D+)": "2400",
   "Finish time": "15:02:00",
   "Overall position": "42",
-  "Out of how many finishers": "380",
+  "Out of (finishers)": "380",
+  "Sex position": "9",
+  "Out of (same sex)": "61",
+  "Category position": "3",
+  "Out of (same category)": "18",
 };
 
 async function addFagnes(user: UserEvent) {
@@ -93,7 +97,7 @@ describe("my results: adding a result manually", () => {
     await user.type(event, "Ultra des Fagnes");
     expect(event).not.toHaveAttribute("aria-invalid");
 
-    await fill(user, dialog, { "Overall position": "400", "Out of how many finishers": "380" });
+    await fill(user, dialog, { "Overall position": "400", "Out of (finishers)": "380" });
     await user.click(within(dialog).getByRole("button", { name: "Add result" }));
     expect(
       within(dialog).getByText("Your position can't be past the number of finishers."),
@@ -153,6 +157,57 @@ describe("my results: a manual result in the list", () => {
     expect(within(claimed).getByText("Fagnes 100").closest("li")).toHaveTextContent("14:45:30");
     expect(state.calls).toContainEqual(
       expect.objectContaining({ method: "PATCH", path: "/api/me/results/manual/90000" }),
+    );
+  });
+
+  it("keeps the sex and category places, and fills them back in to edit", async () => {
+    const { user } = renderApp("/me/results");
+    await addFagnes(user);
+
+    await user.click(
+      screen.getByRole("button", { name: "Edit Fagnes 100, Ultra des Fagnes 2024" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Edit result" });
+    expect(within(dialog).getByLabelText("Sex position")).toHaveValue("9");
+    expect(within(dialog).getByLabelText("Out of (same category)")).toHaveValue("18");
+  });
+
+  it("flags a category place past the overall one", async () => {
+    const { user } = renderApp("/me/results");
+    const dialog = await openManualForm(user);
+    await fill(user, dialog, {
+      ...FAGNES,
+      "Category position": "50",
+      "Out of (same category)": "",
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Add result" }));
+
+    expect(
+      await within(dialog).findByText("Can't be past your overall position."),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(within(dialog).getByLabelText("Category position")).toHaveFocus();
+    });
+  });
+
+  it("can be deleted from its edit form", async () => {
+    const { user, state } = renderApp("/me/results");
+    await addFagnes(user);
+
+    await user.click(
+      screen.getByRole("button", { name: "Edit Fagnes 100, Ultra des Fagnes 2024" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Edit result" });
+    await user.click(within(dialog).getByRole("button", { name: "Delete result" }));
+    const confirm = await screen.findByRole("alertdialog", { name: "Delete this result?" });
+    await user.click(within(confirm).getByRole("button", { name: "Delete result" }));
+
+    const claimed = screen.getByRole("region", { name: "Your claimed results" });
+    await waitFor(() => {
+      expect(within(claimed).queryByText("Fagnes 100")).not.toBeInTheDocument();
+    });
+    expect(state.calls).toContainEqual(
+      expect.objectContaining({ method: "DELETE", path: "/api/me/results/90000" }),
     );
   });
 

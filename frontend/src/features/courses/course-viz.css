@@ -87,28 +87,28 @@
  * Printing from a course with a prediction prints only the pace card, not the
  * app around it (the header, the map and the editing tools).
  */
+/* Printing a course prints only its pace card, portalled to <body>: see the objective's
+   print.css for why the rest is display: none and the page margin is zero. */
 @media print {
   @page {
-    margin: 12mm;
+    margin: 0;
   }
 
+  html:has(.pace-card),
   body:has(.pace-card) {
     background: #ffffff;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
   }
 
-  body:has(.pace-card) * {
-    visibility: hidden;
-  }
-
-  body:has(.pace-card) .pace-card,
-  body:has(.pace-card) .pace-card * {
-    visibility: visible;
+  body:has(.pace-card) > :not(.pace-card) {
+    display: none !important;
   }
 
   body:has(.pace-card) .pace-card {
-    position: absolute;
-    inset: 0 0 auto 0;
     display: block;
+    padding: 12mm;
     color: #000000;
   }
 }

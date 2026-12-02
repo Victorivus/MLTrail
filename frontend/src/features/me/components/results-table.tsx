@@ -195,7 +195,12 @@ function Row({ result }: { result: MyResult }) {
       </div>
       {manual ? (
         <>
-          <ManualResultDialog result={result} open={editing} onOpenChange={setEditing} />
+          <ManualResultDialog
+            result={result}
+            open={editing}
+            onOpenChange={setEditing}
+            onDelete={() => setConfirmingDelete(true)}
+          />
           <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
             <AlertDialogContent>
               <AlertDialogHeader>

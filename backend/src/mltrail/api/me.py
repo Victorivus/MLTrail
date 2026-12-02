@@ -58,6 +58,12 @@ class MyResult(Schema):
     # Everyone who finished the race, for "203 / 970" and the share of the field behind.
     # For a result added by hand, the field size the user reported (0 when they didn't).
     finishers: int
+    # Places in the runner's sex and category. Their field sizes are only known for a result
+    # added by hand (as reported); None otherwise.
+    sex_position: int | None
+    category_position: int | None
+    sex_finishers: int | None
+    category_finishers: int | None
     # "manual": added by hand. Private, no race page, no splits (so never used for training).
     source: Source
 
@@ -105,6 +111,10 @@ def _my_results(db: SessionDep, user_id: int, result_id: int | None = None) -> l
             finishers=finished
             if race.source is Source.LIVETRAIL
             else (race.reported_finishers or 0),
+            sex_position=result.sex_position,
+            category_position=result.category_position,
+            sex_finishers=result.reported_sex_finishers,
+            category_finishers=result.reported_category_finishers,
             source=result.source,
         )
         for claim, result, race, event, finished in db.execute(statement)
@@ -266,6 +276,11 @@ class ManualResultIn(Schema):
     # Overall position (finishers only), and how many finished, for the top-% rank.
     position: Place | None = None
     finishers: Place | None = None
+    # The same in the runner's sex and in their category, each optional.
+    sex_position: Place | None = None
+    sex_finishers: Place | None = None
+    category_position: Place | None = None
+    category_finishers: Place | None = None
     country: Country | None = None
 
     @model_validator(mode="after")
@@ -278,14 +293,22 @@ class ManualResultIn(Schema):
             )
         if self.status == "finished" and self.finish_seconds is None:
             raise ValueError("Give your finish time.")
-        if self.status == "dnf" and (self.finish_seconds is not None or self.position is not None):
-            raise ValueError("A DNF has no finish time or position.")
-        if (
-            self.position is not None
-            and self.finishers is not None
-            and self.position > self.finishers
+        places = (self.position, self.sex_position, self.category_position)
+        sizes = (self.finishers, self.sex_finishers, self.category_finishers)
+        if self.status == "dnf" and (
+            self.finish_seconds is not None or any(p is not None for p in places)
         ):
-            raise ValueError("Your position can't be past the number of finishers.")
+            raise ValueError("A DNF has no finish time or position.")
+        for place, size in zip(places, sizes, strict=True):
+            if place is not None and size is not None and place > size:
+                raise ValueError("Your position can't be past the number of finishers.")
+        # Your sex and your category are part of the whole field.
+        for place in (self.sex_position, self.category_position):
+            if place is not None and self.position is not None and place > self.position:
+                raise ValueError("A sex or category position can't be past your overall one.")
+        for size in (self.sex_finishers, self.category_finishers):
+            if size is not None and self.finishers is not None and size > self.finishers:
+                raise ValueError("A sex or category can't have more finishers than the race.")
         return self
 
 
@@ -301,6 +324,10 @@ class ManualResultPatch(Schema):
     finish_seconds: FinishSeconds | None = None
     position: Place | None = None
     finishers: Place | None = None
+    sex_position: Place | None = None
+    sex_finishers: Place | None = None
+    category_position: Place | None = None
+    category_finishers: Place | None = None
     country: Country | None = None
 
 
@@ -340,6 +367,10 @@ def _apply(body: ManualResultIn, result: Result, race: Race, event: Event) -> No
     result.status = ResultStatus(body.status)
     result.finish_seconds = body.finish_seconds
     result.position = body.position
+    result.sex_position = body.sex_position
+    result.reported_sex_finishers = body.sex_finishers
+    result.category_position = body.category_position
+    result.reported_category_finishers = body.category_finishers
 
 
 def _manual_code() -> str:
@@ -394,6 +425,10 @@ def _current(result: Result, race: Race, event: Event) -> dict[str, Any]:
         "finish_seconds": result.finish_seconds,
         "position": result.position,
         "finishers": race.reported_finishers,
+        "sex_position": result.sex_position,
+        "sex_finishers": result.reported_sex_finishers,
+        "category_position": result.category_position,
+        "category_finishers": result.reported_category_finishers,
         "country": event.country,
     }
 

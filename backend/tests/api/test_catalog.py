@@ -349,6 +349,8 @@ def test_latest_editions_one_entry_per_event_code(
         ("utmb", 2024, "UTMB Mont-Blanc"),
     ]
     tor, utmb = items
+    # Every year with races, newest first: the empty 2025 edition isn't one.
+    assert (tor["years"], utmb["years"]) == ([2023], [2024, 2019])
     # The Tor's race has no control points: listed, but there is nothing to predict on.
     assert [
         (r["name"], r["distance_km"], r["elevation_gain_m"], r["control_points"])
@@ -384,3 +386,42 @@ def test_latest_editions_leave_out_withdrawn_races(
     db_session.flush()
 
     assert seeded.race.id not in offered()
+
+
+def test_an_older_edition_for_the_picker(
+    client: TestClient, seeded: Seeded, db_session: Session
+) -> None:
+    old = Event(code="utmb", year=2019, name="The North Face UTMB", country="France")
+    db_session.add(old)
+    db_session.flush()
+    race = Race(event_id=old.id, code="utmb", name="UTMB", distance_km=170)
+    gone = Race(event_id=old.id, code="gone", name="Gone", withdrawn_at=datetime.now(UTC))
+    db_session.add_all([race, gone])
+    db_session.flush()
+
+    response = client.get("/api/events/edition", params={"code": "utmb", "year": 2019})
+
+    assert response.status_code == 200, response.text
+    edition = response.json()
+    assert (edition["code"], edition["year"], edition["name"]) == (
+        "utmb",
+        2019,
+        "The North Face UTMB",
+    )
+    assert [r["id"] for r in edition["races"]] == [race.id]
+    assert edition["years"] == [2024, 2019]
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{"code": "utmb", "year": 2018}, {"code": "nope", "year": 2024}],
+)
+def test_a_missing_edition_is_404(
+    client: TestClient, seeded: Seeded, params: dict[str, str | int]
+) -> None:
+    assert client.get("/api/events/edition", params=params).status_code == 404
+
+
+def test_the_edition_endpoint_needs_a_login(client: TestClient) -> None:
+    response = client.get("/api/events/edition", params={"code": "utmb", "year": 2024})
+    assert response.status_code == 401

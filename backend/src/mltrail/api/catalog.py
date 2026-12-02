@@ -10,7 +10,7 @@ from mltrail.api.deps import SessionDep, get_auth
 from mltrail.api.pagination import Limit, decode_cursor, encode_cursor
 from mltrail.api.schemas import Schema
 from mltrail.catalog import queries
-from mltrail.db.models import ResultStatus
+from mltrail.db.models import Event, Race, ResultStatus
 from mltrail.domain.splits import leg_stats
 
 router = APIRouter(tags=["catalog"], dependencies=[Depends(get_auth)])
@@ -53,6 +53,8 @@ class PickerEvent(Schema):
     name: str
     year: int
     races: list[PickerRace]
+    # Every year of the event that has races, newest first, to pick another edition.
+    years: list[int]
 
 
 class PickerEventList(Schema):
@@ -68,24 +70,35 @@ def latest_events(db: SessionDep) -> PickerEventList:
     # One row per event code (~360 in production, ~80 KB of JSON): small enough to send whole,
     # so the picker can search it locally without a request per keystroke.
     return PickerEventList(
-        items=[
-            PickerEvent(
-                code=event.code,
-                name=event.name,
-                year=event.year,
-                races=[
-                    PickerRace(
-                        id=race.id,
-                        name=race.name,
-                        distance_km=_km(race.distance_km),
-                        elevation_gain_m=race.elevation_gain_m,
-                        control_points=count,
-                    )
-                    for race, count in races
-                ],
+        items=[_picker_event(*edition) for edition in queries.latest_editions(db)]
+    )
+
+
+@router.get("/events/edition", description="One edition of an event, as the picker shows it.")
+def picker_edition(
+    code: Annotated[str, Query(min_length=1, max_length=100)],
+    year: Annotated[int, Query(ge=1900, le=2100)],
+    db: SessionDep,
+) -> PickerEvent:
+    return _picker_event(*queries.picker_edition(db, code=code, year=year))
+
+
+def _picker_event(event: Event, races: list[tuple[Race, int]], years: list[int]) -> PickerEvent:
+    return PickerEvent(
+        code=event.code,
+        name=event.name,
+        year=event.year,
+        races=[
+            PickerRace(
+                id=race.id,
+                name=race.name,
+                distance_km=_km(race.distance_km),
+                elevation_gain_m=race.elevation_gain_m,
+                control_points=count,
             )
-            for event, races in queries.latest_editions(db)
-        ]
+            for race, count in races
+        ],
+        years=years,
     )
 
 

@@ -111,13 +111,18 @@
       "outcome": "Outcome",
       "finished": "Finished",
       "dnf": "Did not finish",
-      "finishedHint": "Your official finish time; position and field size are optional.",
+      "finishedHint": "Your official finish time; the rankings are optional.",
       "dnfHint": "No finish time or position for a DNF.",
       "finishTime": "Finish time",
       "finishTimeHint": "Hours:minutes:seconds, e.g. 12:34:56 or 27:05:00.",
+      "ranksLegend": "Rankings",
+      "ranksHint": "All optional. Your place and the number of finishers, overall, in your sex and in your category.",
       "position": "Overall position",
-      "finishers": "Out of how many finishers",
-      "finishersHint": "Optional. With your position, it gives your rank (top %).",
+      "finishers": "Out of (finishers)",
+      "sexPosition": "Sex position",
+      "sexFinishers": "Out of (same sex)",
+      "categoryPosition": "Category position",
+      "categoryFinishers": "Out of (same category)",
       "add": "Add result",
       "adding": "Adding…",
       "save": "Save changes",
@@ -145,7 +150,9 @@
         "timeFormat": "Use hours:minutes:seconds, e.g. 12:34:56.",
         "timeRange": "Enter a time between 0:00:01 and 336:00:00.",
         "placeRange": "Enter a whole number from 1.",
-        "positionPastField": "Your position can't be past the number of finishers."
+        "positionPastField": "Your position can't be past the number of finishers.",
+        "positionPastOverall": "Can't be past your overall position.",
+        "fieldPastRace": "Can't be more than the race's finishers."
       }
     }
   },

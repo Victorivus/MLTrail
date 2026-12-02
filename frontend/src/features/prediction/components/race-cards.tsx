@@ -1,4 +1,5 @@
 import { CheckIcon, FlagIcon, MapPinOffIcon } from "lucide-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import type { PickerEvent } from "@/lib/api/schema";
@@ -13,20 +14,43 @@ import { isPredictable } from "../lib/events";
  */
 export function RaceCards({
   event,
+  latestYear,
   selectedId,
   onSelect,
+  onYear,
 }: {
   event: PickerEvent;
+  latestYear: number;
   selectedId: number | undefined;
   onSelect: (raceId: number) => void;
+  onYear: (year: number) => void;
 }) {
   const { t } = useTranslation("prediction");
+  const yearId = useId();
   return (
     <fieldset className="space-y-3">
       <legend className="sr-only">{t("race.label", { event: event.name })}</legend>
-      <p className="text-[0.8125rem] text-muted-foreground">
-        {t("race.edition", { year: event.year })}
-      </p>
+      {event.years.length > 1 ? (
+        <div className="flex flex-wrap items-center gap-2 text-[0.8125rem] text-muted-foreground">
+          <label htmlFor={yearId}>{t("race.editionLabel")}</label>
+          <select
+            id={yearId}
+            value={event.year}
+            onChange={(e) => onYear(Number(e.target.value))}
+            className="num h-9 rounded-md border border-input bg-card px-2 text-base text-foreground shadow-xs focus-visible:ring-3 focus-visible:ring-ring/30 focus-visible:outline-none sm:text-sm"
+          >
+            {event.years.map((year) => (
+              <option key={year} value={year}>
+                {year === latestYear ? t("race.latestOption", { year }) : year}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : (
+        <p className="text-[0.8125rem] text-muted-foreground">
+          {t("race.edition", { year: event.year })}
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {event.races.map((race) => {
           const predictable = isPredictable(race);

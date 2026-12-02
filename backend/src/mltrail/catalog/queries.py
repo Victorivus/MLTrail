@@ -6,7 +6,7 @@ and event) are left out of every query here, so they answer 404 like missing row
 
 import math
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -99,23 +99,34 @@ def event_years(db: Session) -> list[tuple[int, int]]:
     return [(year, count) for year, count in rows]
 
 
-def latest_editions(db: Session) -> list[tuple[Event, list[tuple[Race, int]]]]:
-    """One entry per event code: its latest edition that has races, with those races (longest
-    first) and how many of their control points have a distance and D+. Sorted by name.
+PickerEdition = tuple[Event, list[tuple[Race, int]], list[int]]
 
-    The code is stable across years, so this is the list a "which race are you preparing
-    for" picker needs: no duplicate per year, and the newest course definition. Private
-    (manual) events and races LiveTrail withdrew are left out.
-    """
-    offered = (public(Race), Race.withdrawn_at.is_(None))
-    has_races = select(Race.id).where(Race.event_id == Event.id, *offered).exists()
-    latest = (
-        select(Event.id)
+
+def _offered() -> tuple[ColumnElement[bool], ...]:
+    """Races a picker offers: public ones LiveTrail still lists."""
+    return (public(Race), Race.withdrawn_at.is_(None))
+
+
+def _edition_years(db: Session, codes: Iterable[str] | None = None) -> dict[str, list[int]]:
+    """Per event code, the years of its public editions that have races, newest first."""
+    has_races = select(Race.id).where(Race.event_id == Event.id, *_offered()).exists()
+    statement = (
+        select(Event.code, Event.year)
         .where(has_races, public(Event))
-        .ext(distinct_on(Event.code))
+        .distinct()
         .order_by(Event.code, Event.year.desc())
-        .subquery()
     )
+    if codes is not None:
+        statement = statement.where(Event.code.in_(list(codes)))
+    years: dict[str, list[int]] = {}
+    for code, year in db.execute(statement):
+        years.setdefault(code, []).append(year)
+    return years
+
+
+def _picker_rows(db: Session, editions: Any) -> list[tuple[Event, list[tuple[Race, int]]]]:
+    """The given editions (a subquery of event ids) with their offered races, longest first,
+    and how many of each race's control points have a distance and D+. Sorted by name."""
     # Only points with a distance and D+ count: they are what a prediction splits on.
     points = (
         select(ControlPoint.race_id, func.count().label("n"))
@@ -125,10 +136,10 @@ def latest_editions(db: Session) -> list[tuple[Event, list[tuple[Race, int]]]]:
     )
     rows = db.execute(
         select(Event, Race, func.coalesce(points.c.n, 0))
-        .join(latest, latest.c.id == Event.id)
+        .join(editions, editions.c.id == Event.id)
         .join(Race, Race.event_id == Event.id)
         .outerjoin(points, points.c.race_id == Race.id)
-        .where(*offered)
+        .where(*_offered())
         .order_by(
             Event.name,
             Event.code,
@@ -141,6 +152,37 @@ def latest_editions(db: Session) -> list[tuple[Event, list[tuple[Race, int]]]]:
     for event, race, count in rows:
         grouped.setdefault(event.id, (event, []))[1].append((race, int(count)))
     return list(grouped.values())
+
+
+def latest_editions(db: Session) -> list[PickerEdition]:
+    """One entry per event code: its latest edition that has races, with those races and the
+    years of all its editions that have races. Sorted by name.
+
+    The code is stable across years, so this is the list a "which race are you preparing
+    for" picker needs: no duplicate per year, and the newest course definition. Private
+    (manual) events and races LiveTrail withdrew are left out.
+    """
+    has_races = select(Race.id).where(Race.event_id == Event.id, *_offered()).exists()
+    latest = (
+        select(Event.id)
+        .where(has_races, public(Event))
+        .ext(distinct_on(Event.code))
+        .order_by(Event.code, Event.year.desc())
+        .subquery()
+    )
+    years = _edition_years(db)
+    return [(event, races, years[event.code]) for event, races in _picker_rows(db, latest)]
+
+
+def picker_edition(db: Session, *, code: str, year: int) -> PickerEdition:
+    """One edition of an event, as the picker shows it, for a year other than the latest."""
+    # (code, year) is unique, so this is at most one event.
+    edition = select(Event.id).where(Event.code == code, Event.year == year, public(Event))
+    rows = _picker_rows(db, edition.subquery())
+    if not rows:
+        raise NotFound("No such edition.")
+    event, races = rows[0]
+    return event, races, _edition_years(db, [code]).get(code, [])
 
 
 def get_event(db: Session, event_id: int) -> Event:

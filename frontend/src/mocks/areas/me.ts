@@ -348,6 +348,10 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
         ...byId.get(id)!,
         // A plausible field size per race, for "412 / 1,600" and the top-% chip.
         finishers: 1_000 + (byId.get(id)!.race_id % 7) * 150,
+        sex_position: null,
+        category_position: null,
+        sex_finishers: null,
+        category_finishers: null,
         include_in_training: claim.include,
         added_at: claim.addedAt,
         source: "livetrail" as const,
@@ -363,7 +367,12 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
     if (body.status === "dnf" && (body.finish_seconds != null || body.position != null)) {
       return "A DNF has no finish time or position.";
     }
-    if (body.position != null && body.finishers != null && body.position > body.finishers) {
+    const pairs = [
+      [body.position, body.finishers],
+      [body.sex_position, body.sex_finishers],
+      [body.category_position, body.category_finishers],
+    ];
+    if (pairs.some(([place, size]) => place != null && size != null && place > size)) {
       return "Your position can't be past the number of finishers.";
     }
     return null;
@@ -393,6 +402,10 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
       distance_km: body.distance_km,
       elevation_gain_m: body.elevation_gain_m,
       finishers: body.finishers ?? 0,
+      sex_position: body.sex_position ?? null,
+      category_position: body.category_position ?? null,
+      sex_finishers: body.sex_finishers ?? null,
+      category_finishers: body.category_finishers ?? null,
       source: "manual",
     };
   }
@@ -409,6 +422,10 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
       finish_seconds: item.finish_seconds,
       position: item.position,
       finishers: item.finishers > 0 ? item.finishers : null,
+      sex_position: item.sex_position,
+      sex_finishers: item.sex_finishers,
+      category_position: item.category_position,
+      category_finishers: item.category_finishers,
       country: item.event.country,
     };
   }

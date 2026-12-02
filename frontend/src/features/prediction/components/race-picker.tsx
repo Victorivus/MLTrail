@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-import { usePickerEvents } from "../api";
+import { usePickerEdition, usePickerEvents } from "../api";
 import { isPredictable } from "../lib/events";
 import { EventCombobox } from "./event-combobox";
 import { RaceCards } from "./race-cards";
@@ -27,6 +27,13 @@ export function RacePicker() {
   const events = usePickerEvents();
   // The race the user asked to predict. Not in the URL: the prediction runs on request only.
   const [predicted, setPredicted] = useState<number | null>(null);
+  const latest = events.data?.items.find((e) => e.code === search.event);
+  // Another year only if the event has it; the latest otherwise.
+  const year =
+    latest && search.year !== latest.year && latest.years.includes(search.year ?? -1)
+      ? search.year
+      : undefined;
+  const edition = usePickerEdition(latest?.code, year);
 
   if (events.isPending) {
     return (
@@ -69,7 +76,7 @@ export function RacePicker() {
   }
 
   // A shared or stale link may name an event or race that isn't (or no longer) on offer.
-  const event = items.find((e) => e.code === search.event);
+  const event = year === undefined ? latest : edition.data;
   const race = event?.races.find((r) => r.id === search.race && isPredictable(r));
   // A new pick hides the previous result until it is predicted too.
   const shown = race?.id === predicted ? race : undefined;
@@ -83,7 +90,12 @@ export function RacePicker() {
           labelledBy="step-event"
           onSelect={(picked) =>
             void navigate({
-              search: (previous) => ({ ...previous, event: picked.code, race: undefined }),
+              search: (previous) => ({
+                ...previous,
+                event: picked.code,
+                race: undefined,
+                year: undefined,
+              }),
               replace: true,
               resetScroll: false,
             })
@@ -91,11 +103,31 @@ export function RacePicker() {
         />
       </Step>
       <Step n={2} id="step-race" title={t("steps.race")} done={race !== undefined}>
-        {event ? (
+        {latest && year !== undefined && edition.isError ? (
+          <ErrorState
+            error={edition.error}
+            onRetry={() => void edition.refetch()}
+            retrying={edition.isFetching}
+          />
+        ) : latest && !event ? (
+          <Skeleton className="h-28 w-full rounded-xl" />
+        ) : event && latest ? (
           <RaceCards
-            key={event.code}
+            key={`${event.code}-${event.year}`}
             event={event}
+            latestYear={latest.year}
             selectedId={race?.id}
+            onYear={(picked) =>
+              void navigate({
+                search: (previous) => ({
+                  ...previous,
+                  year: picked === latest.year ? undefined : picked,
+                  race: undefined,
+                }),
+                replace: true,
+                resetScroll: false,
+              })
+            }
             onSelect={(raceId) =>
               void navigate({
                 search: (previous) => ({ ...previous, race: raceId }),
