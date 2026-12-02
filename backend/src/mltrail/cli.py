@@ -8,13 +8,13 @@ import time
 from pathlib import Path
 
 from pydantic import TypeAdapter, ValidationError
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 
 from mltrail.api.schemas import Username
 from mltrail.core.passwords import hash_password, password_problem
 from mltrail.core.settings import Settings
 from mltrail.db.engine import make_engine
-from mltrail.db.models import IngestionKind, User, UserRole
+from mltrail.db.models import IngestionKind, User, UserRole, UserSession
 from mltrail.db.session import make_session_factory
 from mltrail.ingestion import runs
 from mltrail.ingestion.livetrail import client_from_settings
@@ -58,6 +58,35 @@ def create_user(args: argparse.Namespace) -> None:
     finally:
         engine.dispose()
     print(f"Created {role.value} {username!r}.")
+
+
+def set_password(args: argparse.Namespace) -> None:
+    # Operator password reset: there is no email service, so an admin resets
+    # accounts here (break-glass), same hashing and strength rules as the app.
+    try:
+        username = TypeAdapter(Username).validate_python(args.username)
+    except ValidationError:
+        sys.exit("Usernames are 3-32 letters, digits, '.', '_' or '-'.")
+    password = _read_password()
+    if (problem := password_problem(password)) is not None:
+        sys.exit(problem)
+    engine = make_engine(Settings())
+    try:
+        with make_session_factory(engine).begin() as db:
+            user_id = db.scalar(select(User.id).where(User.username == username))
+            if user_id is None:
+                sys.exit(f"No user {username!r}.")
+            db.execute(
+                update(User).where(User.id == user_id).values(password_hash=hash_password(password))
+            )
+            # Like a password change in the app: sign the user out everywhere.
+            revoked = len(
+                db.scalars(select(UserSession.id_hash).where(UserSession.user_id == user_id)).all()
+            )
+            db.execute(delete(UserSession).where(UserSession.user_id == user_id))
+    finally:
+        engine.dispose()
+    print(f"Password for {username!r} updated; {revoked} session(s) signed out.")
 
 
 def import_legacy(args: argparse.Namespace) -> None:
@@ -190,6 +219,11 @@ def main(argv: list[str] | None = None) -> None:
     create.add_argument("email")
     create.add_argument("--admin", action="store_true")
     create.set_defaults(handler=create_user)
+    setpw = commands.add_parser(
+        "set-password", help="Reset a user's password and sign them out everywhere."
+    )
+    setpw.add_argument("username")
+    setpw.set_defaults(handler=set_password)
     legacy = commands.add_parser(
         "import-sqlite", help="Import the legacy SQLite database (opened read-only)."
     )
