@@ -3,7 +3,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from mltrail.db.models import Event
+from mltrail.db.models import Event, Result, ResultStatus
 from tests.api.helpers import login, make_user
 from tests.api.seed import Seeded, seed_race
 
@@ -129,6 +129,88 @@ def test_name_search_tolerates_accents_case_and_typos(
     assert items[0]["event"]["code"] == "utmb" and items[0]["race_name"] == "CCC"
 
 
+@pytest.fixture
+def namesakes(seeded: Seeded, db_session: Session) -> Seeded:
+    """Runners whose names share words or trigrams with "NÀCHER CASTELLET Víctor"."""
+    for bib, (surname, name) in enumerate(
+        [
+            ("BOCHER", "Victor"),
+            ("LEBOUCHER", "Victor"),
+            ("FAUCHER", "Victoria"),
+            ("NACHER GARCIA", "Jose"),
+            ("NÀCHER CASTELLET", "Víctor"),
+            ("CASTELLET", "Olga"),
+            ("VICTOR", "Hugo"),
+        ],
+        start=10,
+    ):
+        db_session.add(
+            Result(
+                race_id=seeded.race.id,
+                bib=str(bib),
+                surname=surname,
+                name=name,
+                status=ResultStatus.FINISHED,
+            )
+        )
+    db_session.flush()
+    return seeded
+
+
+@pytest.mark.parametrize(
+    "q",
+    [
+        "victor nacher",
+        "nacher victor",
+        "victor nacher castellet",
+        "Víctor Nàcher Castellet",
+        "castellet victor",
+        "VICTOR, NACHER",
+        "victor nacer",  # typo
+        "victr nacher",  # typo
+    ],
+)
+def test_name_search_ignores_word_order(client: TestClient, namesakes: Seeded, q: str) -> None:
+    items = client.get("/api/results/search", params={"q": q}).json()["items"]
+
+    assert (items[0]["surname"], items[0]["name"]) == ("NÀCHER CASTELLET", "Víctor")
+
+
+def test_name_search_needs_every_word_to_match(client: TestClient, namesakes: Seeded) -> None:
+    items = client.get("/api/results/search", params={"q": "victor nacher"}).json()["items"]
+
+    names = [(i["surname"], i["name"]) for i in items]
+    assert names[0] == ("NÀCHER CASTELLET", "Víctor")
+    # A namesake on one word only doesn't match at all...
+    assert ("NACHER GARCIA", "Jose") not in names
+    assert ("VICTOR", "Hugo") not in names
+    # ...and one that only looks like the other word ("bocher" ~ "nacher") ranks lower.
+    assert names.index(("BOCHER", "Victor")) > 0
+
+
+def test_name_search_ranks_whole_words_first(client: TestClient, namesakes: Seeded) -> None:
+    items = client.get("/api/results/search", params={"q": "victor"}).json()["items"]
+
+    names = [(i["surname"], i["name"]) for i in items]
+    assert names.index(("FAUCHER", "Victoria")) > names.index(("NÀCHER CASTELLET", "Víctor"))
+    assert names.index(("FAUCHER", "Victoria")) > names.index(("VICTOR", "Hugo"))
+    assert ("CASTELLET", "Olga") not in names
+
+
+def test_name_search_falls_back_to_the_whole_query(client: TestClient, seeded: Seeded) -> None:
+    # No runner has "maria" in their name, but "GARCÍA José" is close to the whole query.
+    items = client.get("/api/results/search", params={"q": "jose garcia maria"}).json()["items"]
+
+    assert [i["surname"] for i in items] == ["GARCÍA"]
+
+
+@pytest.mark.parametrize("q", ["- garcia", "j garcia", "garcia . jose"])
+def test_name_search_ignores_stray_characters(client: TestClient, seeded: Seeded, q: str) -> None:
+    items = client.get("/api/results/search", params={"q": q}).json()["items"]
+
+    assert items[0]["surname"] == "GARCÍA"
+
+
 def test_hidden_results_are_not_searchable(client: TestClient, seeded: Seeded) -> None:
     items = client.get("/api/results/search", params={"q": "hidden"}).json()["items"]
 
@@ -162,7 +244,10 @@ def test_search_query_uses_the_trigram_index(db_session: Session, seeded: Seeded
     from mltrail.db.models import Result
 
     db_session.execute(text("SET LOCAL enable_seqscan = off"))
-    statement = select(Result.id).where(_folded("garcia").op("<%")(name_search_expr))
+    # Every word of the query is a condition; all of them go to the index.
+    statement = select(Result.id).where(
+        _folded("garcia").op("<%")(name_search_expr), _folded("jose").op("<%")(name_search_expr)
+    )
     compiled = statement.compile(db_session.get_bind())
     rows = db_session.connection().exec_driver_sql(f"EXPLAIN {compiled}", compiled.params)
     plan = "\n".join(row[0] for row in rows)
