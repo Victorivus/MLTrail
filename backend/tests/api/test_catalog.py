@@ -1,9 +1,11 @@
+from datetime import UTC, datetime
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from mltrail.db.models import Event, Result, ResultStatus
+from mltrail.db.models import ControlPoint, Event, Race, Result, ResultStatus
 from tests.api.helpers import login, make_user
 from tests.api.seed import Seeded, seed_race
 
@@ -16,7 +18,14 @@ def seeded(client: TestClient, db_session: Session) -> Seeded:
 
 
 @pytest.mark.parametrize(
-    "path", ["/api/events", "/api/events/1", "/api/races/1", "/api/results/search?q=garcia"]
+    "path",
+    [
+        "/api/events",
+        "/api/events/latest",
+        "/api/events/1",
+        "/api/races/1",
+        "/api/results/search?q=garcia",
+    ],
 )
 def test_catalog_needs_a_login(client: TestClient, path: str) -> None:
     assert client.get(path).status_code == 401
@@ -309,3 +318,69 @@ def test_out_of_range_id_is_a_clean_400_not_500(client: TestClient, seeded: Seed
     body = response.json()
     assert body["status"] == 400
     assert "traceback" not in response.text.lower() and "psycopg" not in response.text.lower()
+
+
+def test_latest_editions_one_entry_per_event_code(
+    client: TestClient, seeded: Seeded, db_session: Session
+) -> None:
+    # An older UTMB edition, and a newer one announced without races yet: neither is listed.
+    old = Event(code="utmb", year=2019, name="The North Face UTMB", country="France")
+    empty = Event(code="utmb", year=2025, name="UTMB Mont-Blanc 2025", country="France")
+    db_session.add_all([old, empty])
+    db_session.flush()
+    db_session.add(Race(event_id=old.id, code="utmb", name="UTMB", distance_km=170))
+    occ = Race(event_id=seeded.event.id, code="occ", name="OCC", distance_km=56)
+    db_session.add(occ)
+    db_session.flush()
+    # Only the point with both a distance and D+ counts.
+    db_session.add_all(
+        [
+            ControlPoint(race_id=occ.id, seq=1, code="start", distance_km=0, elevation_gain_m=0),
+            ControlPoint(race_id=occ.id, seq=2, code="a", distance_km=10),
+        ]
+    )
+    db_session.flush()
+
+    items = client.get("/api/events/latest").json()["items"]
+
+    # Sorted by name: "Tor des Géants" before "UTMB Mont-Blanc".
+    assert [(e["code"], e["year"], e["name"]) for e in items] == [
+        ("tor", 2023, "Tor des Géants"),
+        ("utmb", 2024, "UTMB Mont-Blanc"),
+    ]
+    tor, utmb = items
+    # The Tor's race has no control points: listed, but there is nothing to predict on.
+    assert [
+        (r["name"], r["distance_km"], r["elevation_gain_m"], r["control_points"])
+        for r in tor["races"]
+    ] == [("Tor 330", 330.0, None, 0)]
+    # Longest first, with their control point counts.
+    assert [(r["id"], r["control_points"], r["elevation_gain_m"]) for r in utmb["races"]] == [
+        (seeded.race.id, 4, 6000),
+        (occ.id, 1, None),
+    ]
+
+
+def test_latest_editions_skip_events_without_races(
+    client: TestClient, seeded: Seeded, db_session: Session
+) -> None:
+    db_session.add(Event(code="new", year=2026, name="Brand New Trail"))
+    db_session.flush()
+
+    codes = [e["code"] for e in client.get("/api/events/latest").json()["items"]]
+
+    assert codes == ["tor", "utmb"]
+
+
+def test_latest_editions_leave_out_withdrawn_races(
+    client: TestClient, db_session: Session, seeded: Seeded
+) -> None:
+    def offered() -> list[int]:
+        items = client.get("/api/events/latest").json()["items"]
+        return [r["id"] for e in items for r in e["races"]]
+
+    assert seeded.race.id in offered()
+    seeded.race.withdrawn_at = datetime.now(UTC)
+    db_session.flush()
+
+    assert seeded.race.id not in offered()

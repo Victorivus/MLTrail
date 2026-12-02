@@ -38,6 +38,57 @@ def event_years(db: SessionDep) -> YearList:
     return YearList(items=[YearCount(year=y, events=n) for y, n in queries.event_years(db)])
 
 
+class PickerRace(Schema):
+    id: int
+    name: str
+    distance_km: float | None
+    elevation_gain_m: int | None
+    # Control points with a distance and D+. Under 2, the race has no course to predict on.
+    control_points: int
+
+
+class PickerEvent(Schema):
+    code: str
+    # The latest edition that has races: its name, year and races.
+    name: str
+    year: int
+    races: list[PickerRace]
+
+
+class PickerEventList(Schema):
+    items: list[PickerEvent]
+
+
+@router.get(
+    "/events/latest",
+    description="One entry per event code (not per year): the latest edition that has races, "
+    "with those races and their usable control point counts. Sorted by name.",
+)
+def latest_events(db: SessionDep) -> PickerEventList:
+    # One row per event code (~360 in production, ~80 KB of JSON): small enough to send whole,
+    # so the picker can search it locally without a request per keystroke.
+    return PickerEventList(
+        items=[
+            PickerEvent(
+                code=event.code,
+                name=event.name,
+                year=event.year,
+                races=[
+                    PickerRace(
+                        id=race.id,
+                        name=race.name,
+                        distance_km=_km(race.distance_km),
+                        elevation_gain_m=race.elevation_gain_m,
+                        control_points=count,
+                    )
+                    for race, count in races
+                ],
+            )
+            for event, races in queries.latest_editions(db)
+        ]
+    )
+
+
 class EventSummary(EventOut):
     race_count: int
 

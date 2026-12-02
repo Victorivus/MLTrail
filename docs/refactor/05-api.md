@@ -41,6 +41,7 @@
 | Method & path | Response |
 |---------------|----------|
 | `GET /api/events?q=&year=` | Events with race counts |
+| `GET /api/events/latest` | One entry per event code: its latest edition that has races, with those races and how many control points each has with a distance and D+ (the Prediction page's picker) |
 | `GET /api/events/{event_id}` | Event plus its races |
 | `GET /api/races/{race_id}` | Race metadata plus ordered control points |
 | `GET /api/races/{race_id}/results` | Columnar table: `runners[]` (id, bib, names, category, status, finish), `splits[cp][runner]` elapsed seconds (null = missing), `interpolated[cp][runner]` bool, wave offsets |
