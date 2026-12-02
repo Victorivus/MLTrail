@@ -15,7 +15,16 @@ from mltrail.api.catalog import EventOut, SearchHit, SearchResults
 from mltrail.api.deps import AuthDep, SessionDep
 from mltrail.api.schemas import Schema
 from mltrail.catalog import queries
-from mltrail.db.models import Event, Model, ModelStatus, Race, Result, ResultStatus, UserResult
+from mltrail.db.models import (
+    DismissedSuggestion,
+    Event,
+    Model,
+    ModelStatus,
+    Race,
+    Result,
+    ResultStatus,
+    UserResult,
+)
 from mltrail.domain.exceptions import NotFound, ValidationFailed
 from mltrail.ml import artifacts, registry
 
@@ -121,6 +130,18 @@ def suggest_results(auth: AuthDep, db: SessionDep) -> SearchResults:
             )
             for result, race, event in rows
         ]
+    )
+
+
+@router.post("/results/suggestions/{result_id}/dismiss", status_code=204)
+def dismiss_suggestion(result_id: int, auth: AuthDep, db: SessionDep) -> None:
+    """ "Not me": stop suggesting this result. Idempotent; search can still find and claim it."""
+    if db.scalar(select(Result.id).where(Result.id == result_id, ~Result.hidden)) is None:
+        raise NotFound("No such result.")
+    db.execute(
+        insert(DismissedSuggestion)
+        .values(user_id=auth.user.id, result_id=result_id)
+        .on_conflict_do_nothing()
     )
 
 

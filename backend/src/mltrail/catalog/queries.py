@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from mltrail.db.models import (
     ControlPoint,
+    DismissedSuggestion,
     Event,
     Race,
     Result,
@@ -205,6 +206,7 @@ def suggest_results(db: Session, *, user_id: int, limit: int) -> list[Row[Result
     """Unclaimed results under exactly the name (accents and case aside) on the user's claims.
 
     Only claims with both a surname and a given name count, so a bare surname suggests nothing.
+    Results the user dismissed ("Not me") are left out.
     """
     names = list(
         db.scalars(
@@ -221,6 +223,7 @@ def suggest_results(db: Session, *, user_id: int, limit: int) -> list[Row[Result
     if not names:
         return []
     claimed = select(UserResult.result_id).where(UserResult.user_id == user_id)
+    dismissed = select(DismissedSuggestion.result_id).where(DismissedSuggestion.user_id == user_id)
     return list(
         db.execute(
             select(Result, Race, Event)
@@ -230,6 +233,7 @@ def suggest_results(db: Session, *, user_id: int, limit: int) -> list[Row[Result
                 name_search_expr.in_(names),
                 Result.hidden.is_(False),
                 Result.id.not_in(claimed),
+                Result.id.not_in(dismissed),
             )
             .order_by(Race.start_at.desc().nulls_last(), Event.year.desc(), Result.id)
             .limit(limit)

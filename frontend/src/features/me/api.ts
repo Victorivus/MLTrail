@@ -74,6 +74,34 @@ export function useResultSuggestions() {
   });
 }
 
+/** "Not me": hides a suggestion for good (search still finds it). Optimistic. */
+export function useDismissSuggestion() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (resultId: number) => {
+      await unwrap(
+        api.POST("/api/me/results/suggestions/{result_id}/dismiss", {
+          params: { path: { result_id: resultId } },
+        }),
+      );
+    },
+    onMutate: async (resultId) => {
+      await queryClient.cancelQueries({ queryKey: meKeys.suggestions });
+      const previous = queryClient.getQueryData<SearchHit[]>(meKeys.suggestions);
+      if (previous) {
+        queryClient.setQueryData(
+          meKeys.suggestions,
+          previous.filter((item) => item.result_id !== resultId),
+        );
+      }
+      return () => queryClient.setQueryData(meKeys.suggestions, previous);
+    },
+    onError: (_error, _id, rollback) => rollback?.(),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: meKeys.suggestions }),
+  });
+}
+
 /** Name search; `q` should already be debounced. Disabled below 2 characters. */
 export function useResultSearch(q: string) {
   const api = useApi();

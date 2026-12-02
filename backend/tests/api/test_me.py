@@ -161,6 +161,64 @@ def test_suggestions_match_the_name_on_my_claims(
     assert client.get("/api/me/results/suggestions").json()["items"] == []
 
 
+def test_not_me_stops_a_suggestion_for_me_only(
+    app: FastAPI, client: TestClient, db_session: Session, csrf: str
+) -> None:
+    ids = seed_races(db_session, races=3, runners=3)
+    rows = [db_session.get(Result, i) for i in ids]
+    for row in rows:
+        assert row is not None
+        row.surname, row.name = "GARCIA", "Victor"
+    db_session.flush()
+    claim(client, csrf, [ids[0]])
+    assert {s["result_id"] for s in client.get("/api/me/results/suggestions").json()["items"]} == {
+        ids[1],
+        ids[2],
+    }
+
+    for _ in range(2):  # idempotent
+        dismissed = client.post(
+            f"/api/me/results/suggestions/{ids[1]}/dismiss", headers={"X-CSRF-Token": csrf}
+        )
+        assert dismissed.status_code == 204
+
+    suggested = client.get("/api/me/results/suggestions").json()["items"]
+    assert [s["result_id"] for s in suggested] == [ids[2]]
+    # Still findable, and claimable after all.
+    found = client.get("/api/results/search", params={"q": "garcia victor"}).json()["items"]
+    assert ids[1] in {f["result_id"] for f in found}
+    claim(client, csrf, [ids[1]])
+
+    # Another runner with the same name still gets it suggested.
+    make_user(db_session, "ben")
+    with TestClient(app) as ben:
+        ben_csrf = login(ben, "ben")
+        claim(ben, ben_csrf, [ids[2]])
+        ben_suggested = ben.get("/api/me/results/suggestions").json()["items"]
+    assert {s["result_id"] for s in ben_suggested} == {ids[0], ids[1]}
+
+
+def test_not_me_needs_a_visible_result_and_csrf(
+    client: TestClient, db_session: Session, csrf: str
+) -> None:
+    ids = seed_races(db_session, races=1)
+    row = db_session.get(Result, ids[0])
+    assert row is not None
+    row.hidden = True
+    db_session.flush()
+
+    hidden = client.post(
+        f"/api/me/results/suggestions/{ids[0]}/dismiss", headers={"X-CSRF-Token": csrf}
+    )
+    missing = client.post(
+        "/api/me/results/suggestions/999999/dismiss", headers={"X-CSRF-Token": csrf}
+    )
+    no_csrf = client.post(f"/api/me/results/suggestions/{ids[0]}/dismiss")
+
+    assert hidden.status_code == 404 and missing.status_code == 404
+    assert no_csrf.status_code == 403
+
+
 def test_unknown_or_hidden_results_cannot_be_claimed(
     client: TestClient, db_session: Session, csrf: str
 ) -> None:
