@@ -1,34 +1,38 @@
 /*
- * Printing the objective tab prints only the pace card: everything else on
- * the page is hidden while a [data-pace-card] element is present. The card
- * selectors repeat `body:has(...)` so they outrank the hiding rule.
+ * Printing the objective tab prints only its pace card ([data-pace-card], portalled to
+ * <body>). Everything else is taken out of the layout (display: none, not just hidden), so
+ * the page is exactly as tall as the card: no blank pages after it.
+ *
+ * A zero page margin leaves the browser no room for its own header and footer (title, URL,
+ * date, page numbers); the card carries the margin as padding instead.
  */
 @media print {
   @page {
-    margin: 12mm;
+    margin: 0;
   }
 
   html:has([data-pace-card]),
   body:has([data-pace-card]) {
     background: #fff !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
   }
 
-  body:has([data-pace-card]) * {
-    visibility: hidden !important;
+  body:has([data-pace-card]) > :not([data-pace-card]) {
+    display: none !important;
   }
 
   /* Ink on paper, whatever the screen theme. */
   body:has([data-pace-card]) [data-pace-card],
   body:has([data-pace-card]) [data-pace-card] * {
-    visibility: visible !important;
     color: #000 !important;
     background: transparent !important;
   }
 
   body:has([data-pace-card]) [data-pace-card] {
-    position: absolute;
-    inset: 0 0 auto 0;
     display: block !important;
+    padding: 12mm;
     background: #fff !important;
   }
 }

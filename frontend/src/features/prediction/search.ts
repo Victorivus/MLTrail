@@ -10,6 +10,8 @@ export interface PredictionSearch {
   /** Event code: stable across years, unlike the event id. */
   event?: string | undefined;
   race?: number | undefined;
+  /** An older edition of the event; absent means the latest. */
+  year?: number | undefined;
 }
 
 export function validatePredictionSearch(search: Record<string, unknown>): PredictionSearch {
@@ -17,9 +19,14 @@ export function validatePredictionSearch(search: Record<string, unknown>): Predi
   const code = typeof search.event === "number" ? String(search.event) : search.event;
   const event = typeof code === "string" ? code.slice(0, 100) : undefined;
   const race = typeof search.race === "string" ? Number(search.race) : search.race;
+  const year = typeof search.year === "string" ? Number(search.year) : search.year;
   return {
     tab: search.tab === "gpx" ? "gpx" : undefined,
     event: event === "" ? undefined : event,
     race: typeof race === "number" && Number.isSafeInteger(race) && race > 0 ? race : undefined,
+    year:
+      typeof year === "number" && Number.isInteger(year) && year >= 1900 && year <= 2100
+        ? year
+        : undefined,
   };
 }

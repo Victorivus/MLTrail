@@ -80,9 +80,8 @@ describe("prediction page", () => {
     const { user } = renderApp("/prediction");
     await pickEvent(user, "grand raid", /Grand Raid Réunion/);
 
-    expect(
-      await screen.findByText("From the 2026 edition, the latest we have."),
-    ).toBeInTheDocument();
+    // Several editions: the latest is chosen, the others are a select away.
+    expect(await screen.findByRole("combobox", { name: "Edition" })).toHaveValue("2026");
     const group = screen.getByRole("group", { name: "Races of Grand Raid Réunion" });
     const diagonale = within(group).getByRole("radio", { name: /^Diagonale des Fous/ });
     expect(diagonale).toBeEnabled();
@@ -90,6 +89,25 @@ describe("prediction page", () => {
     const mascareignes = within(group).getByRole("radio", { name: /^La Mascareignes/ });
     expect(mascareignes).toBeDisabled();
     expect(mascareignes.closest("label")).toHaveTextContent("No course data");
+  });
+
+  it("switches to an older edition and back", async () => {
+    const { user, location } = renderApp("/prediction");
+    await pickEvent(user, "grand raid", /Grand Raid Réunion/);
+    const edition = await screen.findByRole("combobox", { name: "Edition" });
+    const years = within(edition)
+      .getAllByRole("option")
+      .map((o) => o.textContent);
+    expect(years[0]).toBe("2026 (latest)");
+    expect(years.length).toBeGreaterThan(1);
+    const older = Number(years[1]);
+
+    await user.selectOptions(edition, String(older));
+
+    await waitFor(() => expect(location().search).toEqual({ event: "grandraid", year: older }));
+    expect(await screen.findByRole("combobox", { name: "Edition" })).toHaveValue(String(older));
+    await user.selectOptions(screen.getByRole("combobox", { name: "Edition" }), "2026");
+    await waitFor(() => expect(location().search).toEqual({ event: "grandraid" }));
   });
 
   it("predicts the picked race with the race page's prediction", async () => {

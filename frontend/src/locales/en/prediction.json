@@ -18,7 +18,7 @@
   "event": {
     "label": "Event",
     "placeholder": "Search events, e.g. UTMB or Pirineu",
-    "hint": "One entry per event: we use its latest edition.",
+    "hint": "One entry per event: we start from its latest edition.",
     "meta_one": "{{count}} race · last held {{year}}",
     "meta_other": "{{count}} races · last held {{year}}",
     "noMatch": "No event matches “{{query}}”.",
@@ -31,6 +31,8 @@
   "race": {
     "label": "Races of {{event}}",
     "edition": "From the {{year}} edition, the latest we have.",
+    "editionLabel": "Edition",
+    "latestOption": "{{year}} (latest)",
     "pickEvent": "Choose an event first.",
     "checkpoints_one": "{{count}} checkpoint",
     "checkpoints_other": "{{count}} checkpoints",

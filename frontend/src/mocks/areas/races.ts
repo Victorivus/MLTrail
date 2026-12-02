@@ -620,6 +620,26 @@ interface Generated {
   recorded: (number | null)[][];
 }
 
+/** An edition as the prediction picker lists it (races longest first). */
+function pickerEvent(event: EventDef, years: number[]): PickerEvent {
+  return {
+    code: event.code,
+    name: event.name,
+    year: event.year,
+    races: [...event.races]
+      .sort((a, b) => b.distanceKm - a.distanceKm || a.name.localeCompare(b.name))
+      .map((def) => ({
+        id: def.id,
+        name: def.name,
+        distance_km: def.distanceKm,
+        elevation_gain_m: def.gainM,
+        // Cheap: the course is generated without the runners.
+        control_points: controlPoints(def).length,
+      })),
+    years,
+  };
+}
+
 function controlPoints(def: RaceDef): ControlPointOut[] {
   const rng = mulberry32(def.id * 7919);
   let points: PointDef[];
@@ -1168,6 +1188,11 @@ export function createRacesHandlers(state: MockState, tools: MockTools) {
       await track(request);
       if (!state.loggedIn) return response.untyped(unauthorized());
       const latest = new Map<string, EventDef>();
+      const years = (code: string) =>
+        events
+          .filter((e) => e.code === code && e.races.length > 0)
+          .map((e) => e.year)
+          .sort((a, b) => b - a);
       for (const event of events) {
         const seen = latest.get(event.code);
         if (event.races.length > 0 && (!seen || event.year > seen.year)) {
@@ -1176,22 +1201,25 @@ export function createRacesHandlers(state: MockState, tools: MockTools) {
       }
       const items: PickerEvent[] = [...latest.values()]
         .sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code))
-        .map((event) => ({
-          code: event.code,
-          name: event.name,
-          year: event.year,
-          races: [...event.races]
-            .sort((a, b) => b.distanceKm - a.distanceKm || a.name.localeCompare(b.name))
-            .map((def) => ({
-              id: def.id,
-              name: def.name,
-              distance_km: def.distanceKm,
-              elevation_gain_m: def.gainM,
-              // Cheap: the course is generated without the runners.
-              control_points: controlPoints(def).length,
-            })),
-        }));
+        .map((event) => pickerEvent(event, years(event.code)));
       return response(200).json({ items });
+    }),
+
+    http.get("/api/events/edition", async ({ request, response }) => {
+      await track(request);
+      if (!state.loggedIn) return response.untyped(unauthorized());
+      const url = new URL(request.url);
+      const code = url.searchParams.get("code");
+      const year = Number(url.searchParams.get("year"));
+      const same = events.filter((e) => e.code === code && e.races.length > 0);
+      const event = same.find((e) => e.year === year);
+      if (!event) return response.untyped(notFound());
+      return response(200).json(
+        pickerEvent(
+          event,
+          same.map((e) => e.year).sort((a, b) => b - a),
+        ),
+      );
     }),
 
     http.get("/api/events/{event_id}", async ({ request, params, response }) => {
