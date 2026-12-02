@@ -10,6 +10,11 @@
 	admin off
 	http_port 8080
 	https_port 8443
+	servers {
+		# Behind another reverse proxy (deploy/compose.proxy.yaml), take the client address
+		# from its X-Forwarded-For; otherwise the API's per-IP login limits would see one IP.
+		trusted_proxies static private_ranges
+	}
 }
 
 {$SITE_ADDRESS::8080} {
