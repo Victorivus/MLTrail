@@ -1,10 +1,21 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowRightIcon, CheckIcon, PlusIcon, TrophyIcon, XIcon } from "lucide-react";
+import { ArrowRightIcon, CheckIcon, PencilIcon, PlusIcon, TrophyIcon, XIcon } from "lucide-react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
 import { ListSkeleton, LoadingAnnouncement } from "@/components/states/skeletons";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { MyResult, MyResults } from "@/lib/api/schema";
@@ -15,6 +26,7 @@ import { cn } from "@/lib/utils";
 import { useMyResults, useSetIncludeInTraining, useUnclaimResult } from "../api";
 import { useEventLabel } from "../labels";
 import { groupByYear, topPercent } from "../profile";
+import { ManualResultDialog } from "./manual-result-dialog";
 
 const COLUMNS =
   "grid grid-cols-[3.25rem_minmax(0,1fr)_auto_auto] items-center gap-x-3 sm:grid-cols-[3.5rem_minmax(0,1fr)_5.5rem_6.5rem_5rem_auto]";
@@ -34,7 +46,12 @@ function Row({ result }: { result: MyResult }) {
   const eventLabel = useEventLabel();
   const setInclude = useSetIncludeInTraining();
   const unclaim = useUnclaimResult();
+  const [editing, setEditing] = useState(false);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const noTrainingId = useId();
   const event = eventLabel(result.event);
+  // Added by hand: private, no race page, and no splits to train on.
+  const manual = result.source === "manual";
   const included = result.include_in_training;
   const finished = result.status === "finished" && result.finish_seconds !== null;
   const top = finished ? topPercent(result) : null;
@@ -55,14 +72,36 @@ function Row({ result }: { result: MyResult }) {
       <span className="num text-[0.8125rem] whitespace-nowrap text-muted-foreground">
         {shortDate(result.race_start_at, i18n.resolvedLanguage ?? "en")}
       </span>
-      <div className={cn("min-w-0", !included && "opacity-70")}>
-        <Link
-          to="/races/$raceId"
-          params={{ raceId: String(result.race_id) }}
-          className="block truncate rounded-sm font-semibold underline-offset-4 hover:underline"
-        >
-          {result.race_name}
-        </Link>
+      <div className={cn("min-w-0", !included && !manual && "opacity-70")}>
+        {manual ? (
+          <div className="flex min-w-0 items-center gap-2">
+            {/* No race page exists for it: the name opens the edit form instead. */}
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              aria-haspopup="dialog"
+              aria-label={t("results.manual.editLabel", { race: result.race_name, event })}
+              className="group flex min-w-0 items-center gap-1.5 rounded-sm text-left font-semibold underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+              <span className="truncate">{result.race_name}</span>
+              <PencilIcon
+                className="size-3.5 shrink-0 text-muted-foreground opacity-70 group-hover:opacity-100"
+                aria-hidden
+              />
+            </button>
+            <Badge variant="muted" className="px-2 text-[0.6875rem]">
+              {t("results.manual.badge")}
+            </Badge>
+          </div>
+        ) : (
+          <Link
+            to="/races/$raceId"
+            params={{ raceId: String(result.race_id) }}
+            className="block truncate rounded-sm font-semibold underline-offset-4 hover:underline"
+          >
+            {result.race_name}
+          </Link>
+        )}
         <p className="num truncate text-[0.8125rem] text-muted-foreground">{course.join(" · ")}</p>
       </div>
       <span
@@ -96,44 +135,101 @@ function Row({ result }: { result: MyResult }) {
         ) : null}
       </span>
       <div className="flex justify-end">
-        <button
-          type="button"
-          role="switch"
-          aria-checked={included}
-          aria-label={t("results.claimed.useForTrainingLabel", { race: result.race_name, event })}
-          title={t("results.claimed.useForTraining")}
-          onClick={() =>
-            setInclude.mutate({ resultId: result.result_id, include: !included }, { onError })
-          }
-          className="flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <span
-            className={cn(
-              "flex size-5 items-center justify-center rounded-full transition-colors",
-              included ? "bg-moss text-snow" : "border-[1.5px] border-dashed border-current",
-            )}
-            aria-hidden
+        {manual ? (
+          // Not `disabled`: it stays focusable, so keyboard and screen-reader users hear why.
+          <button
+            type="button"
+            role="switch"
+            aria-checked={false}
+            aria-disabled
+            aria-label={t("results.claimed.useForTrainingLabel", { race: result.race_name, event })}
+            aria-describedby={noTrainingId}
+            title={t("results.manual.noTraining")}
+            className="flex size-10 cursor-not-allowed items-center justify-center rounded-lg text-muted-foreground/45 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
-            {included ? <CheckIcon className="size-3.5" strokeWidth={3} /> : null}
-          </span>
-        </button>
+            <span
+              className="flex size-5 items-center justify-center rounded-full border-[1.5px] border-dotted border-current"
+              aria-hidden
+            />
+            <span id={noTrainingId} className="sr-only">
+              {t("results.manual.noTraining")}
+            </span>
+          </button>
+        ) : (
+          <button
+            type="button"
+            role="switch"
+            aria-checked={included}
+            aria-label={t("results.claimed.useForTrainingLabel", { race: result.race_name, event })}
+            title={t("results.claimed.useForTraining")}
+            onClick={() =>
+              setInclude.mutate({ resultId: result.result_id, include: !included }, { onError })
+            }
+            className="flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <span
+              className={cn(
+                "flex size-5 items-center justify-center rounded-full transition-colors",
+                included ? "bg-moss text-snow" : "border-[1.5px] border-dashed border-current",
+              )}
+              aria-hidden
+            >
+              {included ? <CheckIcon className="size-3.5" strokeWidth={3} /> : null}
+            </span>
+          </button>
+        )}
         <button
           type="button"
-          onClick={() => unclaim.mutate(result.result_id, { onError })}
-          aria-label={t("results.claimed.removeLabel", { race: result.race_name, event })}
-          title={t("results.claimed.remove")}
+          onClick={() =>
+            manual ? setConfirmingDelete(true) : unclaim.mutate(result.result_id, { onError })
+          }
+          aria-label={t(manual ? "results.manual.deleteLabel" : "results.claimed.removeLabel", {
+            race: result.race_name,
+            event,
+          })}
+          title={t(manual ? "results.manual.delete" : "results.claimed.remove")}
           className="flex size-10 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
         >
           <XIcon className="size-4" aria-hidden />
         </button>
       </div>
+      {manual ? (
+        <>
+          <ManualResultDialog result={result} open={editing} onOpenChange={setEditing} />
+          <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t("results.manual.deleteTitle")}</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {t("results.manual.deleteBody", { race: result.race_name })}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel asChild>
+                  <Button variant="outline">{t("results.manual.deleteKeep")}</Button>
+                </AlertDialogCancel>
+                <AlertDialogAction asChild>
+                  <Button
+                    variant="destructive"
+                    onClick={() => unclaim.mutate(result.result_id, { onError })}
+                  >
+                    {t("results.manual.deleteConfirm")}
+                  </Button>
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
+      ) : null}
     </li>
   );
 }
 
 function TrainingLine({ data }: { data: MyResults }) {
   const { t } = useTranslation("me");
-  const { items, min_training_results: min } = data;
+  const { min_training_results: min } = data;
+  // Results added by hand can't train a model, so they don't count here.
+  const items = data.items.filter((item) => item.source !== "manual");
   const selected = items.filter((item) => item.include_in_training).length;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4 pb-2 sm:px-5">
