@@ -38,6 +38,28 @@ Streamlit app need one retrain: the app says so on the Model page.
 | `make api-client` | Regenerate the front end's typed client after an API change |
 | `make down` | Stop the stack (data stays in Docker volumes) |
 
+### Deploying on a host that already runs a reverse proxy
+
+On a server where a shared nginx + certbot already owns ports 80/443 (the
+Raspberry Pi setup), run the stack without its own edge and plug it into
+that proxy:
+
+```
+# on the server, in a copy of this repository
+# deploy/.env (mode 600): POSTGRES_PASSWORD=<openssl rand -hex 24>,
+#   MLTRAIL_SESSION_SECRET=<openssl rand -hex 32>, MLTRAIL_ENVIRONMENT=prod,
+#   MLTRAIL_INGESTION_DAILY_SYNC=false (or true), PROXY_NETWORK=web
+docker compose --env-file deploy/.env -f deploy/compose.yaml -f deploy/compose.proxy.yaml up -d --build
+docker compose --env-file deploy/.env -f deploy/compose.yaml -f deploy/compose.proxy.yaml run --rm \
+  -v /path/to/events.db:/import/events.db:ro migrate mltrail import-sqlite /import/events.db --admin vic
+DOMAIN=mltrail.example PROXY_DIR=/path/to/proxy deploy/proxy-enable-https.sh
+```
+
+The web container joins the proxy's Docker network as `mltrail-web`
+(`PROXY_NETWORK`, default `web`) and publishes no ports;
+`deploy/nginx/mltrail.conf` is the virtual host, and the script issues the
+certificate once the name resolves to the server.
+
 `make import-legacy` validates the copy (row counts, per-race finish times,
 1,000 sampled results) and only commits if it matches; `LEGACY_DB=…` points it
 elsewhere. The `worker` service trains models and fetches terrain tiles for
