@@ -5,7 +5,7 @@ import type { SearchHit } from "@/lib/api/schema";
 import { formatDate, formatDuration } from "@/lib/format";
 import { toast } from "@/lib/toast";
 
-import { useClaimResult, useResultSuggestions } from "../api";
+import { useClaimResult, useDismissSuggestion, useResultSuggestions } from "../api";
 import { useEventLabel } from "../labels";
 
 /** "We found N more results that look like yours", one click to add each or all. */
@@ -14,6 +14,7 @@ export function Suggestions() {
   const eventLabel = useEventLabel();
   const suggestions = useResultSuggestions();
   const claim = useClaimResult();
+  const dismiss = useDismissSuggestion();
   const items = suggestions.data ?? [];
   if (items.length === 0) return null;
 
@@ -24,6 +25,7 @@ export function Suggestions() {
       description: t("results.search.claimFailed"),
     });
   const add = (hit: SearchHit) => claim.mutate(hit, { onError });
+  const notMe = (hit: SearchHit) => dismiss.mutate(hit.result_id, { onError });
 
   return (
     <section className="space-y-3 rounded-2xl bg-primary-soft/70 p-4 ring-1 ring-primary/15 sm:p-5">
@@ -60,6 +62,16 @@ export function Suggestions() {
                   ? formatDuration(hit.finish_seconds)
                   : t(`status.${hit.status}`)}
               </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                onClick={() => notMe(hit)}
+                aria-label={t("results.suggestions.notMeLabel", { race: hit.race_name, event })}
+                className="text-muted-foreground"
+              >
+                {t("results.suggestions.notMe")}
+              </Button>
               <Button
                 type="button"
                 size="sm"

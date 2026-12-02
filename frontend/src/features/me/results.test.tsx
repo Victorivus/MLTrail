@@ -123,6 +123,37 @@ describe("my results: claiming", () => {
   });
 });
 
+describe("my results: not me", () => {
+  it("hides a suggestion for good with “Not me”", async () => {
+    const { user, state } = renderApp("/me/results");
+    const suggested = await screen.findByRole("list", { name: "Suggested results" });
+    const notMe = within(suggested).getByRole("button", {
+      name: "Not me: Grand Trail des Templiers, Festival des Templiers 2023",
+    });
+
+    await user.click(notMe);
+
+    expect(notMe).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        state.calls.some(
+          (call) =>
+            call.method === "POST" &&
+            /^\/api\/me\/results\/suggestions\/\d+\/dismiss$/.test(call.path),
+        ),
+      ).toBe(true);
+    });
+    // Not claimed, and still not suggested after the refetch.
+    const claimed = screen.getByRole("region", { name: "Your claimed results" });
+    expect(within(claimed).queryByText("Grand Trail des Templiers")).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("button", { name: /^Not me: Grand Trail des Templiers/ }),
+      ).not.toBeInTheDocument();
+    });
+  });
+});
+
 describe("my results: profile", () => {
   it("heads the page with the runner's name, totals and finishes by year", async () => {
     renderApp("/me/results");

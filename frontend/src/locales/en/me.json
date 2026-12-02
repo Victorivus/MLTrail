@@ -65,11 +65,13 @@
     "suggestions": {
       "title_one": "We found {{count}} more result that looks like yours",
       "title_other": "We found {{count}} more results that look like yours",
-      "body": "Matched on the name on your results. Only add the ones that are really you.",
+      "body": "Matched on the name on your results. Add the ones that are you; “Not me” hides the others for good.",
       "addAll": "Add all",
       "add": "Add",
       "addLabel": "Add {{race}}, {{event}}",
-      "listLabel": "Suggested results"
+      "listLabel": "Suggested results",
+      "notMe": "Not me",
+      "notMeLabel": "Not me: {{race}}, {{event}}"
     },
     "table": {
       "date": "Date",

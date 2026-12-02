@@ -262,6 +262,25 @@ class UserResult(Base):
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class DismissedSuggestion(Base):
+    """A suggested result the user said isn't theirs ("Not me"): never suggested again.
+
+    Search still finds it, and claiming it from there still works.
+    """
+
+    __tablename__ = "dismissed_suggestions"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    result_id: Mapped[int] = mapped_column(
+        ForeignKey("results.id", ondelete="CASCADE"), primary_key=True
+    )
+    dismissed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
 class DemStatus(enum.StrEnum):
     PENDING = "pending"  # waiting for the worker to fetch terrain tiles
     READY = "ready"

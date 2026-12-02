@@ -324,6 +324,7 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
   const byId = new Map(results.map((result) => [result.result_id, result]));
 
   // Claims: result id → { include_in_training, added_at }.
+  const dismissed = new Set<number>();
   const claims = new Map<number, { include: boolean; addedAt: string }>([
     [50_000, { include: true, addedAt: daysAgo(30) }],
     [50_001, { include: true, addedAt: daysAgo(30) }],
@@ -438,9 +439,24 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
           .filter((r) => r.surname && r.name)
           .map(fullName),
       );
-      const items = results.filter((r) => !claims.has(r.result_id) && mine.has(fullName(r)));
+      const items = results.filter(
+        (r) => !claims.has(r.result_id) && !dismissed.has(r.result_id) && mine.has(fullName(r)),
+      );
       return response(200).json({ items });
     }),
+
+    http.post(
+      "/api/me/results/suggestions/{result_id}/dismiss",
+      async ({ request, params, response }) => {
+        await track(request);
+        if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
+        if (!csrfOk(request)) return response.untyped(problemReply(403, badCsrf));
+        const id = Number(params.result_id);
+        if (!byId.has(id)) return response.untyped(notFound("No such result."));
+        dismissed.add(id);
+        return response(204).empty();
+      },
+    ),
 
     http.get("/api/me/results", async ({ request, response }) => {
       await track(request);
