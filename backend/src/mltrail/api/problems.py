@@ -8,6 +8,7 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException
 
 from mltrail.domain.exceptions import DomainError
@@ -94,6 +95,13 @@ async def _domain_error(_: Request, exc: DomainError) -> JSONResponse:
     return problem(exc.status, str(exc), fields=fields)
 
 
+async def _data_error(_: Request, exc: DataError) -> JSONResponse:
+    # A value the client sent can't be represented by the database (e.g. an integer id past
+    # the 64-bit range). That's a bad request, not a server fault; the detail stays generic.
+    log.info("data_error", exc_info=exc)
+    return problem(400, "A value in the request is out of range.")
+
+
 async def _unhandled_error(_: Request, exc: Exception) -> JSONResponse:
     # Details stay in the log; the client only gets the request id to report.
     log.exception("unhandled_error", exc_info=exc)
@@ -104,4 +112,5 @@ def install_problem_handlers(app: FastAPI) -> None:
     app.exception_handler(HTTPException)(_http_error)
     app.exception_handler(RequestValidationError)(_validation_error)
     app.exception_handler(DomainError)(_domain_error)
+    app.exception_handler(DataError)(_data_error)
     app.exception_handler(Exception)(_unhandled_error)

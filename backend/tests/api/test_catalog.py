@@ -214,3 +214,13 @@ def test_race_summaries_carry_zone_and_coherence(client: TestClient, seeded: See
     race = client.get(f"/api/events/{seeded.event.id}").json()["races"][0]
 
     assert race["time_zone"] is None and race["is_coherent"] is None
+
+
+def test_out_of_range_id_is_a_clean_400_not_500(client: TestClient, seeded: Seeded) -> None:
+    # An integer id past the 64-bit range must not reach the database as an unhandled error.
+    response = client.get("/api/races/99999999999999999999")
+
+    assert response.status_code == 400
+    body = response.json()
+    assert body["status"] == 400
+    assert "traceback" not in response.text.lower() and "psycopg" not in response.text.lower()
