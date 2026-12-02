@@ -210,6 +210,8 @@
     "description": "What your model expects for each segment of this course, next to the field's median at the same points.",
     "rerun": "Predict again",
     "running": "Predicting…",
+    "print": "Print",
+    "cardTitle": "Your splits for {{race}}",
     "total": "Predicted finish",
     "rank": "That would have placed you around {{rank}} of {{finishers}} finishers.",
     "rankFirst": "That would have won this race.",
