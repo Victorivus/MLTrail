@@ -40,9 +40,8 @@ Streamlit app need one retrain: the app says so on the Model page.
 
 ### Deploying on a host that already runs a reverse proxy
 
-On a server where a shared nginx + certbot already owns ports 80/443 (the
-Raspberry Pi setup), run the stack without its own edge and plug it into
-that proxy:
+On a server where a shared nginx + certbot already owns ports 80/443, run
+the stack without its own edge and plug it into that proxy:
 
 ```
 # on the server, in a copy of this repository
