@@ -1168,6 +1168,10 @@ export interface components {
          * @description A result for a race MLTrail doesn't import. Only its owner can ever see it.
          */
         ManualResultIn: {
+            /** Category Finishers */
+            category_finishers?: number | null;
+            /** Category Position */
+            category_position?: number | null;
             /** Country */
             country?: string | null;
             /** Distance Km */
@@ -1189,6 +1193,10 @@ export interface components {
             race_date: string;
             /** Race Name */
             race_name: string;
+            /** Sex Finishers */
+            sex_finishers?: number | null;
+            /** Sex Position */
+            sex_position?: number | null;
             /**
              * Status
              * @enum {string}
@@ -1200,6 +1208,10 @@ export interface components {
          * @description The fields to change; the result they make is checked like a new one.
          */
         ManualResultPatch: {
+            /** Category Finishers */
+            category_finishers?: number | null;
+            /** Category Position */
+            category_position?: number | null;
             /** Country */
             country?: string | null;
             /** Distance Km */
@@ -1218,6 +1230,10 @@ export interface components {
             race_date?: string | null;
             /** Race Name */
             race_name?: string | null;
+            /** Sex Finishers */
+            sex_finishers?: number | null;
+            /** Sex Position */
+            sex_position?: number | null;
             /** Status */
             status?: ("finished" | "dnf") | null;
         };
@@ -1314,6 +1330,10 @@ export interface components {
             added_at: string;
             /** Bib */
             bib: string;
+            /** Category Finishers */
+            category_finishers: number | null;
+            /** Category Position */
+            category_position: number | null;
             /** Distance Km */
             distance_km: number | null;
             /** Elevation Gain M */
@@ -1337,6 +1357,10 @@ export interface components {
             race_start_at: string | null;
             /** Result Id */
             result_id: number;
+            /** Sex Finishers */
+            sex_finishers: number | null;
+            /** Sex Position */
+            sex_position: number | null;
             source: components["schemas"]["Source"];
             status: components["schemas"]["ResultStatus"];
             /** Surname */

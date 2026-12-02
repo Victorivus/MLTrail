@@ -12,10 +12,13 @@ export function ManualResultDialog({
   result,
   open,
   onOpenChange,
+  onDelete,
 }: {
   result: MyResult;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Closes the form and asks to confirm the deletion. */
+  onDelete: () => void;
 }) {
   const { t } = useTranslation("me");
   const close = () => onOpenChange(false);
@@ -45,7 +48,15 @@ export function ManualResultDialog({
             </Dialog.Close>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-5 sm:px-6">
-            <ManualResultForm result={result} onSaved={close} onCancel={close} />
+            <ManualResultForm
+              result={result}
+              onSaved={close}
+              onCancel={close}
+              onDelete={() => {
+                close();
+                onDelete();
+              }}
+            />
           </div>
         </Dialog.Content>
       </Dialog.Portal>

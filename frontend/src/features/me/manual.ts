@@ -29,6 +29,10 @@ export interface ManualValues {
   finishTime: string;
   position: string;
   finishers: string;
+  sexPosition: string;
+  sexFinishers: string;
+  categoryPosition: string;
+  categoryFinishers: string;
 }
 
 export type ManualField = keyof ManualValues;
@@ -43,7 +47,9 @@ export type ManualError =
   | "timeFormat"
   | "timeRange"
   | "placeRange"
-  | "positionPastField";
+  | "positionPastField"
+  | "positionPastOverall"
+  | "fieldPastRace";
 
 export type ManualErrors = Partial<Record<ManualField, ManualError>>;
 
@@ -58,7 +64,20 @@ export const EMPTY_MANUAL: ManualValues = {
   finishTime: "",
   position: "",
   finishers: "",
+  sexPosition: "",
+  sexFinishers: "",
+  categoryPosition: "",
+  categoryFinishers: "",
 };
+
+/** The three places a runner can give, each with its field size: overall, sex, category. */
+export const RANKS = [
+  { scope: "overall", position: "position", finishers: "finishers" },
+  { scope: "sex", position: "sexPosition", finishers: "sexFinishers" },
+  { scope: "category", position: "categoryPosition", finishers: "categoryFinishers" },
+] as const satisfies readonly { scope: string; position: ManualField; finishers: ManualField }[];
+
+type RankField = (typeof RANKS)[number]["position" | "finishers"];
 
 /** The API's field names, for mapping its field errors back onto the form. */
 export const API_FIELDS: Record<keyof ManualResultIn, ManualField> = {
@@ -72,12 +91,20 @@ export const API_FIELDS: Record<keyof ManualResultIn, ManualField> = {
   finish_seconds: "finishTime",
   position: "position",
   finishers: "finishers",
+  sex_position: "sexPosition",
+  sex_finishers: "sexFinishers",
+  category_position: "categoryPosition",
+  category_finishers: "categoryFinishers",
 };
 
 /** "15:02:00": hours unbounded, so it parses back with parseFinishTime. */
 function clockText(seconds: number): string {
   const two = (n: number) => String(n).padStart(2, "0");
   return `${Math.floor(seconds / 3600)}:${two(Math.floor((seconds % 3600) / 60))}:${two(seconds % 60)}`;
+}
+
+function optional(value: number | null): string {
+  return value === null ? "" : String(value);
 }
 
 /** The form, filled in from a result the user added earlier. */
@@ -94,6 +121,10 @@ export function valuesFrom(result: MyResult): ManualValues {
     finishTime: result.finish_seconds === null ? "" : clockText(result.finish_seconds),
     position: result.position === null ? "" : String(result.position),
     finishers: result.finishers > 0 ? String(result.finishers) : "",
+    sexPosition: optional(result.sex_position),
+    sexFinishers: optional(result.sex_finishers),
+    categoryPosition: optional(result.category_position),
+    categoryFinishers: optional(result.category_finishers),
   };
 }
 
@@ -140,7 +171,7 @@ export function validateManual(
   else if (values.date < EARLIEST_DATE || values.date > today) errors.date = "dateRange";
 
   const number = (
-    field: "distanceKm" | "gainM" | "position" | "finishers",
+    field: "distanceKm" | "gainM" | RankField,
     parse: (text: string) => number | null,
     ok: (value: number) => boolean,
     range: ManualError,
@@ -166,8 +197,7 @@ export function validateManual(
 
   const finished = values.status === "finished";
   let finishSeconds: number | null = null;
-  let position: number | null = null;
-  let finishers: number | null = null;
+  const ranks: Partial<Record<RankField, number | null>> = {};
   if (finished) {
     if (!values.finishTime.trim()) errors.finishTime = "required";
     else {
@@ -178,18 +208,28 @@ export function validateManual(
       }
     }
     const place = (n: number) => n >= 1 && n <= MAX_PLACE;
-    position = number("position", whole, place, "placeRange", false);
-    finishers = number("finishers", whole, place, "placeRange", false);
-    if (
-      position !== null &&
-      finishers !== null &&
-      !errors.position &&
-      !errors.finishers &&
-      position > finishers
-    ) {
-      errors.position = "positionPastField";
+    for (const rank of RANKS) {
+      ranks[rank.position] = number(rank.position, whole, place, "placeRange", false);
+      ranks[rank.finishers] = number(rank.finishers, whole, place, "placeRange", false);
+    }
+    // Only numbers that passed their own checks are compared.
+    const valid = (field: RankField) => (errors[field] ? null : (ranks[field] ?? null));
+    const overall = valid("position");
+    const field = valid("finishers");
+    for (const rank of RANKS) {
+      const at = valid(rank.position);
+      const of = valid(rank.finishers);
+      if (at !== null && of !== null && at > of) errors[rank.position] = "positionPastField";
+      else if (rank.scope !== "overall") {
+        // Your sex and category are part of the whole field.
+        if (at !== null && overall !== null && at > overall) {
+          errors[rank.position] = "positionPastOverall";
+        }
+        if (of !== null && field !== null && of > field) errors[rank.finishers] = "fieldPastRace";
+      }
     }
   }
+  const rank = (key: RankField) => (finished ? (ranks[key] ?? null) : null);
 
   if (Object.keys(errors).length > 0) return { errors };
   return {
@@ -203,8 +243,12 @@ export function validateManual(
       status: values.status,
       // A DNF has no time or place.
       finish_seconds: finished ? finishSeconds : null,
-      position: finished ? position : null,
-      finishers: finished ? finishers : null,
+      position: rank("position"),
+      finishers: rank("finishers"),
+      sex_position: rank("sexPosition"),
+      sex_finishers: rank("sexFinishers"),
+      category_position: rank("categoryPosition"),
+      category_finishers: rank("categoryFinishers"),
     },
   };
 }

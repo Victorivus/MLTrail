@@ -1,4 +1,4 @@
-import { CircleAlertIcon, LockIcon } from "lucide-react";
+import { CircleAlertIcon, LockIcon, Trash2Icon } from "lucide-react";
 import { useId, useRef, useState, type ComponentProps, type SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -18,6 +18,7 @@ import {
   localToday,
   MAX_COUNTRY_LENGTH,
   MAX_NAME_LENGTH,
+  RANKS,
   validateManual,
   valuesFrom,
   type ManualErrors,
@@ -38,16 +39,19 @@ export interface ManualResultFormProps {
   result?: MyResult;
   onSaved: (result: MyResult) => void;
   onCancel: () => void;
+  /** Editing only: offers to delete the result (the caller confirms). */
+  onDelete?: () => void;
 }
 
 /** One calm column: the race, then the outcome. Checked on submit, then field by field. */
-export function ManualResultForm({ result, onSaved, onCancel }: ManualResultFormProps) {
+export function ManualResultForm({ result, onSaved, onCancel, onDelete }: ManualResultFormProps) {
   const { t } = useTranslation("me");
   const add = useAddManualResult();
   const edit = useEditManualResult();
   const save = result ? edit : add;
   const formRef = useRef<HTMLFormElement>(null);
   const statusId = useId();
+  const ranksId = useId();
   const [values, setValues] = useState<ManualValues>(() =>
     result ? valuesFrom(result) : EMPTY_MANUAL,
   );
@@ -274,41 +278,51 @@ export function ManualResultForm({ result, onSaved, onCancel }: ManualResultForm
             )}
           </FormField>
 
-          <FormField
-            label={t("results.manual.position")}
-            hint={t("results.manual.optional")}
-            error={errorOf("position")}
-          >
-            {(control) => (
-              <TextInput
-                {...control}
-                inputMode="numeric"
-                className="num"
-                value={values.position}
-                onChange={(event) => set("position", event.target.value)}
-              />
-            )}
-          </FormField>
-
-          <FormField
-            label={t("results.manual.finishers")}
-            hint={t("results.manual.finishersHint")}
-            error={errorOf("finishers")}
-          >
-            {(control) => (
-              <TextInput
-                {...control}
-                inputMode="numeric"
-                className="num"
-                value={values.finishers}
-                onChange={(event) => set("finishers", event.target.value)}
-              />
-            )}
-          </FormField>
+          <fieldset className="grid gap-3" aria-describedby={ranksId}>
+            <legend className="mb-1 text-sm leading-none font-medium">
+              {t("results.manual.ranksLegend")}
+            </legend>
+            <p id={ranksId} className="-mt-1 text-[0.8125rem] text-muted-foreground">
+              {t("results.manual.ranksHint")}
+            </p>
+            {/* Place and field size side by side: three short rows, not six long ones. */}
+            {RANKS.map((rank) => (
+              <div key={rank.scope} className="grid grid-cols-2 items-start gap-3">
+                {([rank.position, rank.finishers] as const).map((field) => (
+                  <FormField
+                    key={field}
+                    label={t(`results.manual.${field}`)}
+                    error={errorOf(field)}
+                  >
+                    {(control) => (
+                      <TextInput
+                        {...control}
+                        inputMode="numeric"
+                        className="num"
+                        value={values[field]}
+                        onChange={(event) => set(field, event.target.value)}
+                      />
+                    )}
+                  </FormField>
+                ))}
+              </div>
+            ))}
+          </fieldset>
         </>
       ) : null}
 
       <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end">
+        {onDelete ? (
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={onDelete}
+            className="text-destructive hover:bg-destructive/10 hover:text-destructive sm:mr-auto"
+          >
+            <Trash2Icon aria-hidden />
+            {t("results.manual.deleteConfirm")}
+          </Button>
+        ) : null}
         <Button type="button" variant="ghost" onClick={onCancel}>
           {t("results.manual.cancel")}
         </Button>

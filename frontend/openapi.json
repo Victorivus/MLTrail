@@ -1247,6 +1247,32 @@
         "additionalProperties": false,
         "description": "A result for a race MLTrail doesn't import. Only its owner can ever see it.",
         "properties": {
+          "category_finishers": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Finishers"
+          },
+          "category_position": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Position"
+          },
           "country": {
             "anyOf": [
               {
@@ -1331,6 +1357,32 @@
             "title": "Race Name",
             "type": "string"
           },
+          "sex_finishers": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex Finishers"
+          },
+          "sex_position": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex Position"
+          },
           "status": {
             "enum": [
               "finished",
@@ -1355,6 +1407,32 @@
         "additionalProperties": false,
         "description": "The fields to change; the result they make is checked like a new one.",
         "properties": {
+          "category_finishers": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Finishers"
+          },
+          "category_position": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Position"
+          },
           "country": {
             "anyOf": [
               {
@@ -1473,6 +1551,32 @@
               }
             ],
             "title": "Race Name"
+          },
+          "sex_finishers": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex Finishers"
+          },
+          "sex_position": {
+            "anyOf": [
+              {
+                "maximum": 100000.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex Position"
           },
           "status": {
             "anyOf": [
@@ -1778,6 +1882,28 @@
             "title": "Bib",
             "type": "string"
           },
+          "category_finishers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Finishers"
+          },
+          "category_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Position"
+          },
           "distance_km": {
             "anyOf": [
               {
@@ -1868,6 +1994,28 @@
             "title": "Result Id",
             "type": "integer"
           },
+          "sex_finishers": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex Finishers"
+          },
+          "sex_position": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex Position"
+          },
           "source": {
             "$ref": "#/components/schemas/Source"
           },
@@ -1903,6 +2051,10 @@
           "distance_km",
           "elevation_gain_m",
           "finishers",
+          "sex_position",
+          "category_position",
+          "sex_finishers",
+          "category_finishers",
           "source"
         ],
         "title": "MyResult",

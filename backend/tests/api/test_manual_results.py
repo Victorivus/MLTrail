@@ -175,6 +175,15 @@ TOO_LATE = (datetime.now(UTC).date() + timedelta(days=3)).isoformat()
         {"country": "x" * 61},
         {"status": "dnf", "position": None},  # a DNF with a finish time
         {"status": "dnf", "finish_seconds": None},  # a DNF with a position
+        {"status": "dnf", "finish_seconds": None, "position": None, "sex_position": 3},
+        {"sex_position": 0},
+        {"category_finishers": 100_001},
+        {"sex_position": 13, "sex_finishers": 12},  # past the sex's field
+        {"category_position": 9, "category_finishers": 8},  # past the category's field
+        {"sex_position": 43},  # past the overall position (42)
+        {"category_position": 43},
+        {"sex_finishers": 381},  # more than the race's finishers (380)
+        {"category_finishers": 381},
         # Mass assignment: ownership, source and training are never the client's to set.
         {"owner_user_id": 1},
         {"source": "livetrail"},
@@ -189,6 +198,45 @@ def test_invalid_manual_results_are_refused(
 
     assert response.status_code == 422, response.text
     assert client.get("/api/me/results").json()["items"] == []
+
+
+def test_sex_and_category_places_with_their_field_sizes(
+    client: TestClient, db_session: Session, csrf: str
+) -> None:
+    ranks = {
+        "sex_position": 9,
+        "sex_finishers": 61,
+        "category_position": 3,
+        "category_finishers": 18,
+    }
+    item = add(client, csrf, **ranks)
+
+    assert {key: item[key] for key in ranks} == ranks
+    result, _, _ = rows_of(db_session, item["result_id"])
+    assert (result.sex_position, result.reported_sex_finishers) == (9, 61)
+    assert (result.category_position, result.reported_category_finishers) == (3, 18)
+
+    # Each is optional, and an edit can clear one.
+    edited = client.patch(
+        f"{MANUAL}/{item['result_id']}",
+        json={"category_position": None, "category_finishers": None},
+        headers={"X-CSRF-Token": csrf},
+    ).json()
+    assert (edited["sex_position"], edited["category_position"]) == (9, None)
+    assert edited["category_finishers"] is None
+
+
+def test_imported_results_report_no_sex_or_category_field_size(
+    client: TestClient, db_session: Session, csrf: str
+) -> None:
+    seeded = seed_race(db_session)
+    result = next(iter(seeded.results.values()))
+    claim(client, csrf, [result.id])
+
+    item = client.get("/api/me/results").json()["items"][0]
+
+    assert (item["sex_finishers"], item["category_finishers"]) == (None, None)
+    assert item["sex_position"] == result.sex_position
 
 
 def test_adding_needs_a_login_and_csrf(client: TestClient, db_session: Session) -> None:
