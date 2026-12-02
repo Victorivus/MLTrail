@@ -9,7 +9,7 @@ from sqlalchemy import Engine, delete, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
-from mltrail.db.models import IngestionKind, IngestionRun, RunStatus
+from mltrail.db.models import Event, IngestionKind, IngestionRun, Race, RunStatus
 from mltrail.domain.exceptions import Conflict
 from mltrail.ingestion import runs
 from mltrail.ingestion.jobs import execute
@@ -229,6 +229,32 @@ def test_a_failed_import_says_why(db_session: Session, factory: sessionmaker[Ses
     db_session.refresh(run)
     assert run.error == "LiveTrail has no race 'nope' in transgrancanaria 2023."
     assert run.finished_at is not None
+
+
+def test_importing_a_race_livetrail_stopped_listing_withdraws_it(
+    db_session: Session, factory: sessionmaker[Session]
+) -> None:
+    # Listed (and imported, empty) when the edition was first synced; gone from the list since.
+    event = Event(code="transgrancanaria", year=2023, name="TGC")
+    db_session.add(event)
+    db_session.flush()
+    race = Race(event_id=event.id, code="cromag", name="Cromag")
+    db_session.add(race)
+    db_session.flush()
+    run = running_run(db_session, IngestionKind.IMPORT_RACE, IMPORT | {"race_code": "cromag"})
+
+    status = execute(factory, make_client(standard_site()), run.id)
+
+    assert status is RunStatus.SUCCEEDED
+    db_session.refresh(run)
+    db_session.refresh(race)
+    assert race.withdrawn_at is not None
+    assert run.result == {"race_id": race.id, "withdrawn": True}
+    assert run.message == "Skipped: LiveTrail no longer lists this race"
+    assert run.errors == [
+        "LiveTrail has no race 'cromag' in transgrancanaria 2023. It was listed before;"
+        " it is marked withdrawn and kept as it was."
+    ]
 
 
 def test_bad_params_fail_the_run(db_session: Session, factory: sessionmaker[Session]) -> None:
