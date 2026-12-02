@@ -93,7 +93,10 @@ describe("home", () => {
     renderApp("/");
     courses([]);
     expect(await screen.findByText("No courses yet")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Add a course/ })).toHaveAttribute("href", "/courses");
+    expect(screen.getByRole("link", { name: /Add a course/ })).toHaveAttribute(
+      "href",
+      "/prediction?tab=gpx",
+    );
   });
 
   it("opens My results with the quick search", async () => {

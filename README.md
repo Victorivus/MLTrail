@@ -258,7 +258,7 @@ Don't hesitate to get in contact or open an issue!
   - [X] A result with only a finish time has no segments: it counts in the profile totals but not in training.
   - [ ] For results from a link: fetching a user-supplied link from the server is an SSRF risk: allow-list timing sites (or http(s) on public addresses only), cap size and time, and never follow redirects to private networks.
 - [X] Let a runner dismiss a suggested result ("not me") so it stops being suggested.
-- [ ] Prediction page (rename "Courses"): pick an event from a de-duplicated list (no years), then one of its races; predict on the latest edition's course. GPX upload stays as the second option.
+- [X] Prediction page (rename "Courses"): pick an event from a de-duplicated list (no years), then one of its races; predict on the latest edition's course. GPX upload stays as the second option.
 
 ### Scraping
 - [X] BUG: for some races, control point code is not unique since it gets revisited in different laps (e.g. event 'tapalpa23', 2023, 'enigma')

@@ -214,7 +214,7 @@ export function ModelStatusCard({ className }: { className?: string }) {
         actions={
           <>
             <Button asChild>
-              <Link to="/courses">
+              <Link to="/prediction">
                 <RouteIcon aria-hidden />
                 {t("model.activeCta")}
               </Link>

@@ -13,6 +13,7 @@ import { Route as AppRouteImport } from "./routes/_app"
 import { Route as LoginRouteImport } from "./routes/login"
 import { Route as AppIndexRouteImport } from "./routes/_app/index"
 import { Route as AppAdminRouteRouteImport } from "./routes/_app/admin/route"
+import { Route as AppPredictionRouteImport } from "./routes/_app/prediction"
 import { Route as AppRace_resultsRouteImport } from "./routes/_app/race_results"
 import { Route as AppSettingsRouteImport } from "./routes/_app/settings"
 import { Route as InviteTokenRouteImport } from "./routes/invite.$token"
@@ -42,6 +43,11 @@ const AppIndexRoute = AppIndexRouteImport.update({
 const AppAdminRouteRoute = AppAdminRouteRouteImport.update({
   id: "/admin",
   path: "/admin",
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPredictionRoute = AppPredictionRouteImport.update({
+  id: "/prediction",
+  path: "/prediction",
   getParentRoute: () => AppRoute,
 } as any)
 const AppRace_resultsRoute = AppRace_resultsRouteImport.update({
@@ -104,6 +110,7 @@ export interface FileRoutesByFullPath {
   "/": typeof AppIndexRoute
   "/login": typeof LoginRoute
   "/admin": typeof AppAdminRouteRouteWithChildren
+  "/prediction": typeof AppPredictionRoute
   "/race_results": typeof AppRace_resultsRoute
   "/settings": typeof AppSettingsRoute
   "/invite/$token": typeof InviteTokenRoute
@@ -118,6 +125,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   "/login": typeof LoginRoute
+  "/prediction": typeof AppPredictionRoute
   "/race_results": typeof AppRace_resultsRoute
   "/settings": typeof AppSettingsRoute
   "/invite/$token": typeof InviteTokenRoute
@@ -136,6 +144,7 @@ export interface FileRoutesById {
   "/_app": typeof AppRouteWithChildren
   "/login": typeof LoginRoute
   "/_app/admin": typeof AppAdminRouteRouteWithChildren
+  "/_app/prediction": typeof AppPredictionRoute
   "/_app/race_results": typeof AppRace_resultsRoute
   "/_app/settings": typeof AppSettingsRoute
   "/invite/$token": typeof InviteTokenRoute
@@ -155,6 +164,7 @@ export interface FileRouteTypes {
     | "/"
     | "/login"
     | "/admin"
+    | "/prediction"
     | "/race_results"
     | "/settings"
     | "/invite/$token"
@@ -169,6 +179,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | "/login"
+    | "/prediction"
     | "/race_results"
     | "/settings"
     | "/invite/$token"
@@ -186,6 +197,7 @@ export interface FileRouteTypes {
     | "/_app"
     | "/login"
     | "/_app/admin"
+    | "/_app/prediction"
     | "/_app/race_results"
     | "/_app/settings"
     | "/invite/$token"
@@ -234,6 +246,13 @@ declare module "@tanstack/react-router" {
       path: "/admin"
       fullPath: "/admin"
       preLoaderRoute: typeof AppAdminRouteRouteImport
+      parentRoute: typeof AppRoute
+    }
+    "/_app/prediction": {
+      id: "/_app/prediction"
+      path: "/prediction"
+      fullPath: "/prediction"
+      preLoaderRoute: typeof AppPredictionRouteImport
       parentRoute: typeof AppRoute
     }
     "/_app/race_results": {
@@ -332,6 +351,7 @@ const AppAdminRouteRouteWithChildren = AppAdminRouteRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppAdminRouteRoute: typeof AppAdminRouteRouteWithChildren
+  AppPredictionRoute: typeof AppPredictionRoute
   AppRace_resultsRoute: typeof AppRace_resultsRoute
   AppSettingsRoute: typeof AppSettingsRoute
   AppIndexRoute: typeof AppIndexRoute
@@ -345,6 +365,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAdminRouteRoute: AppAdminRouteRouteWithChildren,
+  AppPredictionRoute: AppPredictionRoute,
   AppRace_resultsRoute: AppRace_resultsRoute,
   AppSettingsRoute: AppSettingsRoute,
   AppIndexRoute: AppIndexRoute,

@@ -288,6 +288,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/events/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Latest Events
+         * @description One entry per event code (not per year): the latest edition that has races, with those races and their usable control point counts. Sorted by name.
+         */
+        get: operations["latest_events_api_events_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/events/years": {
         parameters: {
             query?: never;
@@ -1387,6 +1407,35 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** PickerEvent */
+        PickerEvent: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Races */
+            races: components["schemas"]["PickerRace"][];
+            /** Year */
+            year: number;
+        };
+        /** PickerEventList */
+        PickerEventList: {
+            /** Items */
+            items: components["schemas"]["PickerEvent"][];
+        };
+        /** PickerRace */
+        PickerRace: {
+            /** Control Points */
+            control_points: number;
+            /** Distance Km */
+            distance_km: number | null;
+            /** Elevation Gain M */
+            elevation_gain_m: number | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+        };
         /** PredictedSegment */
         PredictedSegment: {
             /** Dist Km */
@@ -1799,6 +1848,9 @@ export type ObjectivePointOut = components['schemas']['ObjectivePointOut'];
 export type ObjectiveReference = components['schemas']['ObjectiveReference'];
 export type ObjectiveRequest = components['schemas']['ObjectiveRequest'];
 export type PasswordChange = components['schemas']['PasswordChange'];
+export type PickerEvent = components['schemas']['PickerEvent'];
+export type PickerEventList = components['schemas']['PickerEventList'];
+export type PickerRace = components['schemas']['PickerRace'];
 export type PredictedSegment = components['schemas']['PredictedSegment'];
 export type Prediction = components['schemas']['Prediction'];
 export type PredictionRequest = components['schemas']['PredictionRequest'];
@@ -4624,6 +4676,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EventPage"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    latest_events_api_events_latest_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickerEventList"];
                 };
             };
             /** @description Bad Request */

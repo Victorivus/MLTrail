@@ -146,7 +146,8 @@ export function CourseHeader() {
   return (
     <header className="space-y-5">
       <Link
-        to="/courses"
+        to="/prediction"
+        search={{ tab: "gpx" }}
         className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeftIcon className="size-4" aria-hidden />
@@ -181,7 +182,9 @@ export function CourseHeader() {
           <SaveIndicator />
           <DeleteCourseDialog
             course={course}
-            onDeleted={() => void navigate({ to: "/courses", replace: true })}
+            onDeleted={() =>
+              void navigate({ to: "/prediction", search: { tab: "gpx" }, replace: true })
+            }
             trigger={
               <Button variant="destructive-outline" size="sm">
                 <Trash2Icon aria-hidden />

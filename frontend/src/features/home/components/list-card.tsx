@@ -11,7 +11,8 @@ export function ListCard({
   children,
 }: {
   title: string;
-  viewAll?: { label: string; to: NonNullable<LinkProps["to"]> } | undefined;
+  viewAll?:
+    { label: string; to: NonNullable<LinkProps["to"]>; search?: LinkProps["search"] } | undefined;
   children: ReactNode;
 }) {
   return (
@@ -21,6 +22,7 @@ export function ListCard({
         {viewAll ? (
           <Link
             to={viewAll.to}
+            search={viewAll.search}
             className="-my-1 inline-flex items-center gap-1 rounded-md px-1 py-1 text-[0.8125rem] font-medium text-primary underline-offset-4 hover:underline"
           >
             {viewAll.label}

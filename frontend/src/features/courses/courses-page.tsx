@@ -2,33 +2,24 @@ import { CheckCircle2Icon, RouteIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
-import { PageHeader } from "@/components/page-header";
 import { EmptyState } from "@/components/states/empty-state";
 import { ErrorState } from "@/components/states/error-state";
 import { ListSkeleton, LoadingAnnouncement } from "@/components/states/skeletons";
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { useDocumentTitle } from "@/lib/use-document-title";
 
 import { useCourses } from "./api";
 import { CourseList } from "./components/course-list";
 import { UploadDropzone } from "./components/upload-dropzone";
 
-/** /courses: upload a GPX and the list of saved courses. */
-export function CoursesPage() {
+/** The Prediction page's GPX tab: upload a GPX and the list of saved courses. */
+export function CoursesPanel() {
   const { t } = useTranslation("courses");
-  useDocumentTitle(t("list.title"));
   const courses = useCourses();
   const [deleted, setDeleted] = useState<string | null>(null);
   const hasCourses = (courses.data?.length ?? 0) > 0;
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        eyebrow={t("list.eyebrow")}
-        title={t("list.title")}
-        description={t("list.description")}
-      />
-
+    <div>
       {courses.isPending ? (
         <div className="space-y-6">
           <LoadingAnnouncement />

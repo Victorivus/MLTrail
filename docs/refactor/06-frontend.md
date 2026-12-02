@@ -24,7 +24,8 @@
 | `/races/:raceId` | **Race**, with tabs as search params: `results` (table), `charts`, `objective`, `predict` |
 | `/me/results` | Find yourself (name search), claim results, choose which ones train the model |
 | `/me/model` | Train or retrain with live progress, version history and metrics, roll back |
-| `/courses` · `/courses/:id` | **GPX courses**: upload, map + profile, segmentation, prediction |
+| `/prediction` | **Prediction**: pick an event (one entry per event code, no years) and a race of its latest edition, then predict it. `?tab=gpx` holds the GPX course list and upload; `/courses` redirects there |
+| `/courses/:id` | **GPX course**: map + profile, segmentation, prediction |
 | `/settings` | Password, active sessions ("log out other devices") |
 | `/admin/...` | Users and invites, ingestion runs, audit log (admins only; also enforced by the API) |
 

@@ -433,6 +433,8 @@ def test_manual_rows_stay_out_of_the_catalog(
         assert lookup.status_code == 404
         hits = viewer.get("/api/results/search", params={"q": "garcia jose"}).json()["items"]
         assert hits and result.id not in [h["result_id"] for h in hits]
+        latest = viewer.get("/api/events/latest").json()["items"]
+        assert latest and event.code not in [e["code"] for e in latest]
 
     years = client.get("/api/events/years").json()["items"]
     assert years == [{"year": 2024, "events": 1}, {"year": 2023, "events": 1}]

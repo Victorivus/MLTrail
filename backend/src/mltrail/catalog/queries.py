@@ -12,6 +12,7 @@ from typing import Any
 
 import pandas as pd
 from sqlalchemy import ColumnElement, Row, and_, func, literal, or_, select, text, tuple_
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from mltrail.db.models import (
@@ -96,6 +97,50 @@ def event_years(db: Session) -> list[tuple[int, int]]:
         .order_by(Event.year.desc())
     )
     return [(year, count) for year, count in rows]
+
+
+def latest_editions(db: Session) -> list[tuple[Event, list[tuple[Race, int]]]]:
+    """One entry per event code: its latest edition that has races, with those races (longest
+    first) and how many of their control points have a distance and D+. Sorted by name.
+
+    The code is stable across years, so this is the list a "which race are you preparing
+    for" picker needs: no duplicate per year, and the newest course definition. Private
+    (manual) events and races LiveTrail withdrew are left out.
+    """
+    offered = (public(Race), Race.withdrawn_at.is_(None))
+    has_races = select(Race.id).where(Race.event_id == Event.id, *offered).exists()
+    latest = (
+        select(Event.id)
+        .where(has_races, public(Event))
+        .ext(distinct_on(Event.code))
+        .order_by(Event.code, Event.year.desc())
+        .subquery()
+    )
+    # Only points with a distance and D+ count: they are what a prediction splits on.
+    points = (
+        select(ControlPoint.race_id, func.count().label("n"))
+        .where(ControlPoint.distance_km.is_not(None), ControlPoint.elevation_gain_m.is_not(None))
+        .group_by(ControlPoint.race_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(Event, Race, func.coalesce(points.c.n, 0))
+        .join(latest, latest.c.id == Event.id)
+        .join(Race, Race.event_id == Event.id)
+        .outerjoin(points, points.c.race_id == Race.id)
+        .where(*offered)
+        .order_by(
+            Event.name,
+            Event.code,
+            Race.distance_km.desc().nulls_last(),
+            Race.name,
+            Race.id,
+        )
+    ).all()
+    grouped: dict[int, tuple[Event, list[tuple[Race, int]]]] = {}
+    for event, race, count in rows:
+        grouped.setdefault(event.id, (event, []))[1].append((race, int(count)))
+    return list(grouped.values())
 
 
 def get_event(db: Session, event_id: int) -> Event:

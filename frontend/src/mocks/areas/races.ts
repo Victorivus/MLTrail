@@ -11,6 +11,7 @@
  *   POST /api/predictions {race_id: STALE_MODEL_RACE_ID}  → 409 stale-model
  *   GET  /api/races/lookup?event=utmbmontblanc&year=2025&race=utmb → race 42
  *   Grand Raid Réunion 2026 hasn't run yet: no results.
+ *   La Mascareignes (Grand Raid Réunion 2026) has no checkpoints: the picker disables it.
  */
 import type {
   ControlPointOut,
@@ -18,6 +19,7 @@ import type {
   EventSummary,
   MyResult,
   ObjectiveOut,
+  PickerEvent,
   Prediction,
   RaceDetail,
   RaceResults,
@@ -455,6 +457,19 @@ function buildEvents(): EventDef[] {
         runners: 0,
         medianPace: 520,
         dnfRate: 0,
+      }),
+      // Published without checkpoints: listed, but there is no course to predict on.
+      race({
+        code: "mascareignes",
+        name: "La Mascareignes",
+        distanceKm: 70,
+        gainM: 3500,
+        startAt: "2026-10-16T22:00:00Z",
+        timeZone: "Indian/Reunion",
+        runners: 0,
+        medianPace: 450,
+        dnfRate: 0,
+        points: [],
       }),
     ],
   });
@@ -1141,6 +1156,37 @@ export function createRacesHandlers(state: MockState, tools: MockTools) {
       const items = [...counts]
         .sort(([a], [b]) => b - a)
         .map(([year, count]) => ({ year, events: count }));
+      return response(200).json({ items });
+    }),
+
+    // Before /api/events/{event_id}, which would match "latest" as an id.
+    http.get("/api/events/latest", async ({ request, response }) => {
+      await track(request);
+      if (!state.loggedIn) return response.untyped(unauthorized());
+      const latest = new Map<string, EventDef>();
+      for (const event of events) {
+        const seen = latest.get(event.code);
+        if (event.races.length > 0 && (!seen || event.year > seen.year)) {
+          latest.set(event.code, event);
+        }
+      }
+      const items: PickerEvent[] = [...latest.values()]
+        .sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code))
+        .map((event) => ({
+          code: event.code,
+          name: event.name,
+          year: event.year,
+          races: [...event.races]
+            .sort((a, b) => b.distanceKm - a.distanceKm || a.name.localeCompare(b.name))
+            .map((def) => ({
+              id: def.id,
+              name: def.name,
+              distance_km: def.distanceKm,
+              elevation_gain_m: def.gainM,
+              // Cheap: the course is generated without the runners.
+              control_points: controlPoints(def).length,
+            })),
+        }));
       return response(200).json({ items });
     }),
 

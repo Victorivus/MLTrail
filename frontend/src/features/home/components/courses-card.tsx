@@ -21,7 +21,11 @@ export function CoursesCard() {
   return (
     <ListCard
       title={t("courses.title")}
-      viewAll={hasCourses ? { label: t("courses.viewAll"), to: "/courses" } : undefined}
+      viewAll={
+        hasCourses
+          ? { label: t("courses.viewAll"), to: "/prediction", search: { tab: "gpx" } }
+          : undefined
+      }
     >
       {courses.isPending ? (
         <div className="px-3">
@@ -43,7 +47,7 @@ export function CoursesCard() {
           className="flex-1 py-8"
           action={
             <Button asChild variant="outline" size="sm">
-              <Link to="/courses">
+              <Link to="/prediction" search={{ tab: "gpx" }}>
                 {t("courses.cta")}
                 <ArrowRightIcon aria-hidden />
               </Link>
