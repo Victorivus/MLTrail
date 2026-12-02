@@ -32,3 +32,36 @@ def test_schema_behind_head_is_detected(db_session: Session) -> None:
     db_session.execute(text("DELETE FROM alembic_version"))
 
     assert not migrations_at_head(db_session.connection())
+
+
+def test_manual_results_migration_keeps_livetrail_rows(engine: Engine) -> None:
+    with engine.connect() as conn, conn.begin() as tx:
+        config = alembic_config()
+        config.attributes["connection"] = conn
+        command.downgrade(config, "0004")
+        conn.execute(text("INSERT INTO events (code, year, name) VALUES ('utmb', 2024, 'UTMB')"))
+        command.upgrade(config, "0006")
+        # Every existing row came from LiveTrail.
+        assert conn.execute(text("SELECT source::text, owner_user_id FROM events")).all() == [
+            ("livetrail", None)
+        ]
+        user = conn.scalar(
+            text(
+                "INSERT INTO users (username, email, password_hash)"
+                " VALUES ('ana', 'ana@example.com', 'x') RETURNING id"
+            )
+        )
+        conn.execute(
+            text(
+                "INSERT INTO events (code, year, name, source, owner_user_id)"
+                " VALUES ('manual-1', 2024, 'Mine', 'manual', :user)"
+            ),
+            {"user": user},
+        )
+
+        # Rows users made have no place in the older schema; LiveTrail's stay.
+        command.downgrade(config, "0004")
+        assert conn.execute(text("SELECT code FROM events")).scalars().all() == ["utmb"]
+        command.upgrade(config, "head")
+        assert migrations_at_head(conn)
+        tx.rollback()

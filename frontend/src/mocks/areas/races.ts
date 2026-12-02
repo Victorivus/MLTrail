@@ -1067,6 +1067,7 @@ export function mockClaimedResults(): MyResult[] {
       finishers: r.status.filter((status) => status === "finished").length,
       include_in_training: true,
       added_at: "2026-09-12T08:30:00Z",
+      source: "livetrail",
     },
   ];
 }

@@ -70,15 +70,22 @@ export function RecentRacesCard() {
             <ListRow
               key={result.result_id}
               icon={<TrophyIcon className="size-4" aria-hidden />}
-              renderLink={(className) => (
-                <Link
-                  to="/races/$raceId"
-                  params={{ raceId: String(result.race_id) }}
-                  className={className}
-                >
-                  {result.race_name}
-                </Link>
-              )}
+              renderLink={(className) =>
+                // A result added by hand has no race page; it's edited from My results.
+                result.source === "manual" ? (
+                  <Link to="/me/results" className={className}>
+                    {result.race_name}
+                  </Link>
+                ) : (
+                  <Link
+                    to="/races/$raceId"
+                    params={{ raceId: String(result.race_id) }}
+                    className={className}
+                  >
+                    {result.race_name}
+                  </Link>
+                )
+              }
               subtitle={eventLabel(result.event)}
               trailing={
                 <span className="num text-right text-sm leading-tight">

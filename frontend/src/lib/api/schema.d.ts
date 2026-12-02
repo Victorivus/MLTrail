@@ -485,6 +485,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/results/manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Manual Result
+         * @description Add a result by hand, for a race MLTrail doesn't import. It's private to you, and
+         *     counts in your profile but not in training (it has no split times).
+         */
+        post: operations["add_manual_result_api_me_results_manual_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/results/manual/{result_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit Manual Result
+         * @description Change a result you added by hand. Only the fields sent change.
+         */
+        patch: operations["edit_manual_result_api_me_results_manual__result_id__patch"];
+        trace?: never;
+    };
     "/api/me/results/suggestions": {
         parameters: {
             query?: never;
@@ -535,7 +576,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Unclaim */
+        /**
+         * Unclaim
+         * @description Unclaim a result. One added by hand is deleted, with its race and event.
+         */
         delete: operations["unclaim_api_me_results__result_id__delete"];
         options?: never;
         head?: never;
@@ -1099,6 +1143,64 @@ export interface components {
             /** Username */
             username: string;
         };
+        /**
+         * ManualResultIn
+         * @description A result for a race MLTrail doesn't import. Only its owner can ever see it.
+         */
+        ManualResultIn: {
+            /** Country */
+            country?: string | null;
+            /** Distance Km */
+            distance_km: number;
+            /** Elevation Gain M */
+            elevation_gain_m: number;
+            /** Event Name */
+            event_name: string;
+            /** Finish Seconds */
+            finish_seconds?: number | null;
+            /** Finishers */
+            finishers?: number | null;
+            /** Position */
+            position?: number | null;
+            /**
+             * Race Date
+             * Format: date
+             */
+            race_date: string;
+            /** Race Name */
+            race_name: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "finished" | "dnf";
+        };
+        /**
+         * ManualResultPatch
+         * @description The fields to change; the result they make is checked like a new one.
+         */
+        ManualResultPatch: {
+            /** Country */
+            country?: string | null;
+            /** Distance Km */
+            distance_km?: number | null;
+            /** Elevation Gain M */
+            elevation_gain_m?: number | null;
+            /** Event Name */
+            event_name?: string | null;
+            /** Finish Seconds */
+            finish_seconds?: number | null;
+            /** Finishers */
+            finishers?: number | null;
+            /** Position */
+            position?: number | null;
+            /** Race Date */
+            race_date?: string | null;
+            /** Race Name */
+            race_name?: string | null;
+            /** Status */
+            status?: ("finished" | "dnf") | null;
+        };
         /** Me */
         Me: {
             /** Csrf Token */
@@ -1215,6 +1317,7 @@ export interface components {
             race_start_at: string | null;
             /** Result Id */
             result_id: number;
+            source: components["schemas"]["Source"];
             status: components["schemas"]["ResultStatus"];
             /** Surname */
             surname: string | null;
@@ -1557,6 +1660,15 @@ export interface components {
             /** User Agent */
             user_agent: string | null;
         };
+        /**
+         * Source
+         * @description Where an event, race or result comes from.
+         *
+         *     LiveTrail rows are the public catalog. Any other source is a row a user made: private to
+         *     its owner, never listed, searched or suggested, and never seen by LiveTrail ingestion.
+         * @enum {string}
+         */
+        Source: "livetrail" | "manual";
         /** SyncCatalogParams */
         SyncCatalogParams: {
             /**
@@ -1673,6 +1785,8 @@ export type InviteOut = components['schemas']['InviteOut'];
 export type InviteRequest = components['schemas']['InviteRequest'];
 export type InviteSummary = components['schemas']['InviteSummary'];
 export type LoginRequest = components['schemas']['LoginRequest'];
+export type ManualResultIn = components['schemas']['ManualResultIn'];
+export type ManualResultPatch = components['schemas']['ManualResultPatch'];
 export type Me = components['schemas']['Me'];
 export type ModelList = components['schemas']['ModelList'];
 export type ModelMetrics = components['schemas']['ModelMetrics'];
@@ -1703,6 +1817,7 @@ export type SearchHit = components['schemas']['SearchHit'];
 export type SearchResults = components['schemas']['SearchResults'];
 export type SessionList = components['schemas']['SessionList'];
 export type SessionOut = components['schemas']['SessionOut'];
+export type Source = components['schemas']['Source'];
 export type SyncCatalogParams = components['schemas']['SyncCatalogParams'];
 export type SyncCatalogRequest = components['schemas']['SyncCatalogRequest'];
 export type UserList = components['schemas']['UserList'];
@@ -6220,6 +6335,276 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    add_manual_result_api_me_results_manual_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualResultIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyResult"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Request Entity Too Large */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unsupported Media Type */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Too Many Requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": unknown;
+                };
+            };
+        };
+    };
+    edit_manual_result_api_me_results_manual__result_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                result_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualResultPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyResult"];
+                };
             };
             /** @description Bad Request */
             400: {

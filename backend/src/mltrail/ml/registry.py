@@ -15,7 +15,7 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from mltrail.db.models import Model, ModelStatus, Result, SegmentFeature, UserResult
+from mltrail.db.models import Model, ModelStatus, Result, SegmentFeature, Source, UserResult
 from mltrail.domain.exceptions import Conflict, NotFound, ValidationFailed
 from mltrail.domain.features import FEATURE_SCHEMA_VERSION, SegmentFeatures, use_for_training
 from mltrail.ml import artifacts
@@ -73,7 +73,13 @@ def training_selection(db: Session, *, user_id: int) -> list[int]:
     return list(
         db.scalars(
             select(UserResult.result_id)
-            .where(UserResult.user_id == user_id, UserResult.include_in_training)
+            .join(Result, Result.id == UserResult.result_id)
+            # Results added by hand have no splits to learn from.
+            .where(
+                UserResult.user_id == user_id,
+                UserResult.include_in_training,
+                Result.source == Source.LIVETRAIL,
+            )
             .order_by(UserResult.result_id)
         )
     )
@@ -218,7 +224,11 @@ def training_data(
     rows = db.scalars(
         select(SegmentFeature)
         .join(Result, Result.id == SegmentFeature.result_id)
-        .where(SegmentFeature.result_id.in_(list(result_ids)), SegmentFeature.seq > 0)
+        .where(
+            SegmentFeature.result_id.in_(list(result_ids)),
+            SegmentFeature.seq > 0,
+            Result.source == Source.LIVETRAIL,
+        )
         .order_by(SegmentFeature.result_id, SegmentFeature.seq)
     ).all()
     features: list[SegmentFeatures] = []

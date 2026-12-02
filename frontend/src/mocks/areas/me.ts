@@ -9,7 +9,7 @@
  *   10 s in the browser) and then becomes the active model;
  * - starting a second training while one runs answers 409 training-in-flight.
  */
-import type { EventOut, ModelOut, MyResult, SearchHit } from "@/lib/api/schema";
+import type { EventOut, ManualResultIn, ModelOut, MyResult, SearchHit } from "@/lib/api/schema";
 
 import type { MockTools } from "../handlers";
 import type { MockState } from "../state";
@@ -331,6 +331,9 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
     [50_002, { include: true, addedAt: daysAgo(14) }],
     [50_003, { include: false, addedAt: daysAgo(14) }],
   ]);
+  /** Results added by hand, by id: private, never searched or suggested, never trained on. */
+  const manual = new Map<number, MyResult>();
+  let nextManualId = 90_000;
   let models = seedModels();
   /** Poll count per in-flight model id. */
   const polls = new Map<string, number>();
@@ -347,8 +350,67 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
         finishers: 1_000 + (byId.get(id)!.race_id % 7) * 150,
         include_in_training: claim.include,
         added_at: claim.addedAt,
+        source: "livetrail" as const,
       }))
+      .concat([...manual.values()])
       .sort(byRaceStartDesc);
+  }
+
+  /** Like the API: a manual result is checked whole (a DNF has no time; position ≤ field). */
+  function manualProblem(body: ManualResultIn): string | null {
+    if (!body.event_name.trim() || !body.race_name.trim()) return "Give the event and race names.";
+    if (body.status === "finished" && body.finish_seconds == null) return "Give your finish time.";
+    if (body.status === "dnf" && (body.finish_seconds != null || body.position != null)) {
+      return "A DNF has no finish time or position.";
+    }
+    if (body.position != null && body.finishers != null && body.position > body.finishers) {
+      return "Your position can't be past the number of finishers.";
+    }
+    return null;
+  }
+
+  function manualResult(id: number, body: ManualResultIn, addedAt: string): MyResult {
+    return {
+      result_id: id,
+      include_in_training: false,
+      added_at: addedAt,
+      surname: null,
+      name: null,
+      bib: "manual",
+      status: body.status,
+      finish_seconds: body.finish_seconds ?? null,
+      position: body.position ?? null,
+      event: {
+        id,
+        code: `manual-${id}`,
+        year: Number(body.race_date.slice(0, 4)),
+        name: body.event_name.trim(),
+        country: body.country?.trim() ? body.country.trim() : null,
+      },
+      race_id: id,
+      race_name: body.race_name.trim(),
+      race_start_at: `${body.race_date}T00:00:00Z`,
+      distance_km: body.distance_km,
+      elevation_gain_m: body.elevation_gain_m,
+      finishers: body.finishers ?? 0,
+      source: "manual",
+    };
+  }
+
+  /** The fields of a stored manual result, as the form sent them. */
+  function manualBody(item: MyResult): ManualResultIn {
+    return {
+      event_name: item.event.name,
+      race_name: item.race_name,
+      race_date: (item.race_start_at ?? "").slice(0, 10),
+      distance_km: item.distance_km ?? 0,
+      elevation_gain_m: item.elevation_gain_m ?? 0,
+      status: item.status === "dnf" ? "dnf" : "finished",
+      finish_seconds: item.finish_seconds,
+      position: item.position,
+      finishers: item.finishers > 0 ? item.finishers : null,
+      country: item.event.country,
+    };
   }
 
   /** Advances an in-flight model by one step; on the last, it succeeds and becomes active. */
@@ -489,21 +551,66 @@ export function createMeHandlers(state: MockState, tools: MockTools) {
       if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
       if (!csrfOk(request)) return response.untyped(problemReply(403, badCsrf));
       const id = Number(params.result_id);
+      const body = await request.json();
+      const added = manual.get(id);
+      if (added) {
+        if (body.include_in_training) {
+          return response.untyped(
+            problemReply(
+              422,
+              problem(
+                422,
+                "A result added by hand has no split times, so it can't be used for training.",
+              ),
+            ),
+          );
+        }
+        return response(200).json(added);
+      }
       const claim = claims.get(id);
       if (!claim) return response.untyped(notFound("That result isn't one of yours."));
-      const body = await request.json();
       claim.include = body.include_in_training;
       return response(200).json(myResults().find((item) => item.result_id === id)!);
     }),
 
+    // Unclaims; a result added by hand is deleted for good.
     http.delete("/api/me/results/{result_id}", async ({ request, params, response }) => {
       await track(request);
       if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
       if (!csrfOk(request)) return response.untyped(problemReply(403, badCsrf));
-      if (!claims.delete(Number(params.result_id))) {
+      const id = Number(params.result_id);
+      if (!manual.delete(id) && !claims.delete(id)) {
         return response.untyped(notFound("That result isn't one of yours."));
       }
       return response(204).empty();
+    }),
+
+    http.post("/api/me/results/manual", async ({ request, response }) => {
+      await track(request);
+      if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
+      if (!csrfOk(request)) return response.untyped(problemReply(403, badCsrf));
+      const body = await request.json();
+      const invalid = manualProblem(body);
+      if (invalid) return response.untyped(problemReply(422, problem(422, invalid)));
+      const item = manualResult(nextManualId++, body, new Date().toISOString());
+      manual.set(item.result_id, item);
+      return response(201).json(item);
+    }),
+
+    http.patch("/api/me/results/manual/{result_id}", async ({ request, params, response }) => {
+      await track(request);
+      if (!state.loggedIn) return response.untyped(problemReply(401, notAuthenticated));
+      if (!csrfOk(request)) return response.untyped(problemReply(403, badCsrf));
+      const id = Number(params.result_id);
+      const current = manual.get(id);
+      if (!current) return response.untyped(notFound("That result isn't one of yours."));
+      // Only the fields sent change; manualProblem then catches a required one set to null.
+      const merged = { ...manualBody(current), ...(await request.json()) } as ManualResultIn;
+      const invalid = manualProblem(merged);
+      if (invalid) return response.untyped(problemReply(422, problem(422, invalid)));
+      const item = manualResult(id, merged, current.added_at);
+      manual.set(id, item);
+      return response(200).json(item);
     }),
 
     http.get("/api/me/models", async ({ request, response }) => {

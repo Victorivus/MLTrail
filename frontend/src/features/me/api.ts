@@ -14,7 +14,14 @@ import { useTranslation } from "react-i18next";
 import { unwrap } from "@/lib/api/client";
 import { useApi } from "@/lib/api/context";
 import { isApiError } from "@/lib/api/errors";
-import type { ModelOut as Model, MyResult, MyResults, SearchHit } from "@/lib/api/schema";
+import type {
+  ManualResultIn,
+  ManualResultPatch,
+  ModelOut as Model,
+  MyResult,
+  MyResults,
+  SearchHit,
+} from "@/lib/api/schema";
 import { formatApproxDuration } from "@/lib/format";
 import { toast } from "@/lib/toast";
 
@@ -144,6 +151,7 @@ function claimFromHit(hit: SearchHit): MyResult {
     elevation_gain_m: hit.elevation_gain_m,
     // Unknown until the server answers; the refetch after the claim fills it in.
     finishers: 0,
+    source: "livetrail",
   };
 }
 
@@ -194,6 +202,7 @@ export function useClaimResult() {
   });
 }
 
+/** Unclaims a result; one added by hand is deleted for good. */
 export function useUnclaimResult() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -206,6 +215,47 @@ export function useUnclaimResult() {
     onMutate: (resultId) =>
       editResults(queryClient, (items) => items.filter((item) => item.result_id !== resultId)),
     onError: (_error, _id, rollback) => rollback?.(),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: meKeys.results }),
+  });
+}
+
+/** Adds a result by hand, for a race MLTrail doesn't import. Only the user sees it. */
+export function useAddManualResult() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: ManualResultIn) => unwrap(api.POST("/api/me/results/manual", { body })),
+    onSuccess: (added) => {
+      queryClient.setQueryData<MyResults>(meKeys.results, (old) =>
+        old ? { ...old, items: [added, ...old.items] } : old,
+      );
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: meKeys.results }),
+  });
+}
+
+/** Changes a result the user added by hand. */
+export function useEditManualResult() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ resultId, body }: { resultId: number; body: ManualResultPatch }) =>
+      unwrap(
+        api.PATCH("/api/me/results/manual/{result_id}", {
+          params: { path: { result_id: resultId } },
+          body,
+        }),
+      ),
+    onSuccess: (edited) => {
+      queryClient.setQueryData<MyResults>(meKeys.results, (old) =>
+        old
+          ? {
+              ...old,
+              items: old.items.map((item) => (item.result_id === edited.result_id ? edited : item)),
+            }
+          : old,
+      );
+    },
     onSettled: () => queryClient.invalidateQueries({ queryKey: meKeys.results }),
   });
 }

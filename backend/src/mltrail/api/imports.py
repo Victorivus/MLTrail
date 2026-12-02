@@ -13,7 +13,15 @@ from sqlalchemy import select
 from mltrail.accounts import audit
 from mltrail.api.deps import AuthDep, SessionDep, client_ip
 from mltrail.api.schemas import Schema
-from mltrail.db.models import Event, IngestionKind, IngestionRun, Race, RunStatus, UserRole
+from mltrail.db.models import (
+    Event,
+    IngestionKind,
+    IngestionRun,
+    Race,
+    RunStatus,
+    Source,
+    UserRole,
+)
 from mltrail.domain.exceptions import Conflict, NotFound
 from mltrail.ingestion import runs
 from mltrail.ingestion.params import EventCode, RaceCode, Year
@@ -71,6 +79,7 @@ def request_import(
                 Event.code == body.event_code,
                 Event.year == body.year,
                 Race.code == body.race_code,
+                Race.source == Source.LIVETRAIL,
             )
         )
         if existing is not None:

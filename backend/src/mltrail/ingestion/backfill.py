@@ -18,7 +18,7 @@ import structlog
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from mltrail.db.models import Event, Race, Result
+from mltrail.db.models import Event, Race, Result, Source
 from mltrail.domain.exceptions import NotFound, ValidationFailed
 from mltrail.ingestion.context import JobContext
 from mltrail.ingestion.livetrail import Identity, LiveTrailClient, LiveTrailError, check_bib
@@ -87,7 +87,7 @@ def backfill_race(client: LiveTrailClient, ctx: JobContext, race_id: int) -> Bac
         found = db.execute(
             select(Event.code, Event.year, Race.code)
             .join(Race, Race.event_id == Event.id)
-            .where(Race.id == race_id)
+            .where(Race.id == race_id, Race.source == Source.LIVETRAIL)
         ).one_or_none()
         if found is None:
             raise NotFound("No such race.")

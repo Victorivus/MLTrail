@@ -250,12 +250,13 @@ Don't hesitate to get in contact or open an issue!
 
 
 ### My results
-- [ ] Add results manually (race name, date, distance, D+, finish time, position / finishers, optional splits) for races MLTrail doesn't import.
+- [X] Add results manually (event and race name, date, distance, D+, finished or DNF, finish time, optional position / finishers and country) for races MLTrail doesn't import. Edit and delete them from My results.
+- [ ] Optional splits (or a GPX with checkpoint times) on a manual result, so it can be used for training.
 - [ ] Add results from a link (a results page on another timing site): an intelligent parser reads the page and **proposes** the parsed result (race, course, time, position, splits), which the runner checks and edits before saving. Nothing is saved unconfirmed.
 - [ ] Schema work this needs (today every result hangs off a LiveTrail race):
-  - `results.race_id` and `results.bib` are `NOT NULL`, with `UNIQUE (race_id, bib)`, and races/events are keyed by LiveTrail codes (`UNIQUE (code, year)`, `UNIQUE (event_id, code)`). Rather than relaxing these for the scraped catalog, add a `source` (livetrail / manual / link) and an `owner_user_id` on events, races and results: user-made rows are private to their owner, never appear in the public catalog or name search, and skip the LiveTrail keys. A manual result without a bib gets a generated one.
-  - A result with only a finish time has no segments: count it in the profile totals but not in training, unless splits (or a GPX with checkpoint times) are provided.
-  - Fetching a user-supplied link from the server is an SSRF risk: allow-list timing sites (or http(s) on public addresses only), cap size and time, and never follow redirects to private networks.
+  - [X] `results.race_id` and `results.bib` are `NOT NULL`, with `UNIQUE (race_id, bib)`, and races/events are keyed by LiveTrail codes (`UNIQUE (code, year)`, `UNIQUE (event_id, code)`). Rather than relaxing these for the scraped catalog, events, races and results have a `source` (livetrail / manual; link to come) and an `owner_user_id`: user-made rows are private to their owner, never appear in the public catalog, name search or suggestions, and use `manual-<uuid>` codes (enforced by check constraints) so they never collide with LiveTrail keys. A manual result gets a generated bib; its race stores the field size the user reported.
+  - [X] A result with only a finish time has no segments: it counts in the profile totals but not in training.
+  - [ ] For results from a link: fetching a user-supplied link from the server is an SSRF risk: allow-list timing sites (or http(s) on public addresses only), cap size and time, and never follow redirects to private networks.
 - [X] Let a runner dismiss a suggested result ("not me") so it stops being suggested.
 - [ ] Prediction page (rename "Courses"): pick an event from a de-duplicated list (no years), then one of its races; predict on the latest edition's course. GPX upload stays as the second option.
 

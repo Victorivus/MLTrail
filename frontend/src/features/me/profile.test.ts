@@ -22,6 +22,7 @@ function result(over: Partial<MyResult>): MyResult {
     distance_km: 30,
     elevation_gain_m: 2000,
     finishers: 100,
+    source: "livetrail",
     ...over,
   };
 }
