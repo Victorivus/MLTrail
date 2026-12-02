@@ -220,6 +220,8 @@ def race_table(db: Session, race_id: int, points: list[ControlPoint]) -> RaceTab
 # Matches considered for ranking. A rare name has far fewer; a common one ("martin") has
 # ~150k, where any 5,000 still hold plenty of perfect matches, and scoring them all took >1 s.
 SEARCH_CANDIDATES = 5000
+# Query words matched one by one; each adds a condition to the index scan.
+SEARCH_WORDS = 5
 
 
 def suggest_results(db: Session, *, user_id: int, limit: int) -> list[Row[Result, Race, Event]]:
@@ -262,21 +264,59 @@ def suggest_results(db: Session, *, user_id: int, limit: int) -> list[Row[Result
     )
 
 
+def _search_words(q: str) -> list[str]:
+    """The query's distinct words worth matching on their own: two or more characters, at
+    least one of them a letter or digit, at most SEARCH_WORDS of them (the longest)."""
+    words = dict.fromkeys(
+        w
+        for w in q.replace(",", " ").lower().split()
+        if len(w) >= 2 and any(c.isalnum() for c in w)
+    )
+    return sorted(words, key=len, reverse=True)[:SEARCH_WORDS]
+
+
 def search_results(db: Session, *, q: str, limit: int) -> list[Row[Result, Race, Event, float]]:
     """Accent- and typo-tolerant name search ("garcia jose", "Müller, Jan") on the trigram
-    index. Word similarity matches a query against part of the full name.
+    index, whatever the word order.
 
-    Matches come from the GIN index (fast whether a name is rare or common) and only a capped
-    set of them is ranked. A GiST index can rank in index order, but was 10-20x slower for
-    rare names; GIN plus the cap keeps every query measured under 100 ms on the full data.
+    Names are stored surname first, people often type the given name first, and word
+    similarity matches the query against one contiguous part of the name, so the query is
+    matched word by word: a name matches when every word does, and ranks by the mean of the
+    words' similarities, then by how much of the whole name the query covers (``similarity``
+    compares trigram sets, so order doesn't matter there either). Only when no name has every
+    word (a word the name lacks, say) does the whole query match as before.
+
+    Matches come from the GIN index (fast whether a name is rare or common; the per-word
+    conditions combine into one index scan) and only a capped set of them is ranked. A GiST
+    index can rank in index order, but was 10-20x slower for rare names; GIN plus the cap
+    keeps every query measured under 100 ms on the full data.
     """
-    folded = _folded(q.replace(",", " ").strip())
+    whole = q.replace(",", " ").strip()
+    words = _search_words(whole) or [whole]
     # The default (0.6) misses a one-letter typo in a short surname: "garsia" vs "garcia"
     # scores 0.43. Results are ranked by score, so the looser match only adds candidates.
     db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.4"))
+    every_word = [_folded(w).op("<%")(name_search_expr) for w in words]
+    rows = _ranked_matches(db, words, whole, and_(*every_word), limit)
+    if not rows and len(words) > 1:
+        rows = _ranked_matches(db, words, whole, _folded(whole).op("<%")(name_search_expr), limit)
+    return rows
+
+
+def _ranked_matches(
+    db: Session, words: list[str], whole: str, match: Any, limit: int
+) -> list[Row[Result, Race, Event, float]]:
+    score = sum(
+        (func.word_similarity(_folded(w), name_search_expr) for w in words[1:]),
+        func.word_similarity(_folded(words[0]), name_search_expr),
+    ) / len(words)
     candidates = (
-        select(Result.id, func.word_similarity(folded, name_search_expr).label("score"))
-        .where(folded.op("<%")(name_search_expr), Result.hidden.is_(False), public(Result))
+        select(
+            Result.id,
+            score.label("score"),
+            func.similarity(_folded(whole), name_search_expr).label("coverage"),
+        )
+        .where(match, Result.hidden.is_(False), public(Result))
         .limit(SEARCH_CANDIDATES)
         .cte("candidates")
         .prefix_with("MATERIALIZED")
@@ -287,7 +327,12 @@ def search_results(db: Session, *, q: str, limit: int) -> list[Row[Result, Race,
             .join(candidates, candidates.c.id == Result.id)
             .join(Race, Race.id == Result.race_id)
             .join(Event, Event.id == Race.event_id)
-            .order_by(candidates.c.score.desc(), Event.year.desc(), Result.id)
+            .order_by(
+                candidates.c.score.desc(),
+                candidates.c.coverage.desc(),
+                Event.year.desc(),
+                Result.id,
+            )
             .limit(limit)
         ).all()
     )

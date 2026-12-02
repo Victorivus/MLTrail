@@ -1,3 +1,4 @@
+import re
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
@@ -13,10 +14,11 @@ from mltrail.db.models import (
     ResultStatus,
     RunStatus,
 )
+from mltrail.ingestion.context import JobContext
 from mltrail.ingestion.livetrail import RaceSchedule
 from mltrail.ingestion.sync import Decision, decide, skip_race, sync_catalog
 from tests.ingestion.conftest import context_for, running_run
-from tests.ingestion.fake_livetrail import fixture, make_client, standard_site
+from tests.ingestion.fake_livetrail import FakeLiveTrail, fixture, make_client, standard_site
 
 TODAY = date(2026, 10, 8)
 
@@ -226,8 +228,7 @@ def test_sync_requeues_the_races_run_since_they_were_imported(
     )
     # Two years back is outside the re-check window, empty or not.
     add_edition(db_session, "ultrapirineu", 2024, {"sup": BEFORE})
-    site = standard_site()
-    site.pages[("GET", "/histo/ultrapirineu_2026/")] = fixture("home_ultrapirineu_2026.xml")
+    site = ultrapirineu_site()
     ctx = context_for(factory, running_run(db_session, IngestionKind.SYNC_CATALOG))
 
     result = sync_catalog(make_client(site), ctx, now=MONDAY, probe_current_year=False)
@@ -251,6 +252,9 @@ def test_sync_requeues_the_races_run_since_they_were_imported(
         "mitjap": (datetime(2026, 10, 4, 9, 30, tzinfo=UTC), False),
     }
     assert "/histo/ultrapirineu_2024/" not in site.paths()
+    # Every race we hold is still listed; the never-timed KV we don't hold says nothing.
+    assert "races_withdrawn" not in ctx.counters
+    assert "races_unlisted_with_finishers" not in ctx.counters
 
 
 def test_settled_editions_are_not_rechecked(
@@ -290,3 +294,130 @@ def test_a_second_sync_does_not_queue_the_same_races_twice(
 
     # The first sync's import is still queued: it isn't queued again.
     assert result["races_requeued"] == 0
+
+
+# --- Races LiveTrail no longer lists ---------------------------------------------------------
+
+
+def test_decide_leaves_unlisted_races_alone() -> None:
+    # Even a race that would otherwise be re-imported at once.
+    decision = decide(SUP, results=0, imported_at=None, now=MONDAY, listed=False)
+
+    assert decision is Decision.WITHDRAWN
+
+
+def ultrapirineu_site() -> FakeLiveTrail:
+    """Ultra Pirineu 2026 as LiveTrail serves it after race day: the home page has four races,
+    the race list three (the KV, never timed on LiveTrail, isn't in it)."""
+    site = standard_site()
+    site.pages[("GET", "/histo/ultrapirineu_2026/")] = fixture("home_ultrapirineu_2026.xml")
+    site.pages[("GET", "/histo/ultrapirineu_2026/passages.php")] = fixture(
+        "races_ultrapirineu_2026.xml"
+    )
+    return site
+
+
+def withdrawn(db: Session, event: Event) -> dict[str, datetime | None]:
+    db.expire_all()
+    return {
+        race.code: race.withdrawn_at
+        for race in db.scalars(select(Race).where(Race.event_id == event.id))
+    }
+
+
+def requeued(db: Session) -> list[object]:
+    """Queued imports of Ultra Pirineu races (the standard site has editions of its own)."""
+    return [p["race_code"] for p in queued_imports(db) if p["event_code"] == "ultrapirineu"]
+
+
+def sync_once(
+    db: Session, factory: sessionmaker[Session], site: FakeLiveTrail, now: datetime = MONDAY
+) -> tuple[JobContext, IngestionRun]:
+    db.execute(
+        update(IngestionRun)
+        .where(IngestionRun.kind == IngestionKind.SYNC_CATALOG)
+        .values(status=RunStatus.SUCCEEDED)
+    )
+    run = running_run(db, IngestionKind.SYNC_CATALOG)
+    ctx = context_for(factory, run)
+    sync_catalog(make_client(site), ctx, now=now, probe_current_year=False)
+    db.refresh(run)
+    return ctx, run
+
+
+def test_races_livetrail_no_longer_lists_are_withdrawn(
+    db_session: Session, factory: sessionmaker[Session]
+) -> None:
+    # Listed when the edition was first synced, gone from LiveTrail's list since.
+    event = add_edition(
+        db_session, "ultrapirineu", 2026, {"sup": BEFORE, "cromag": BEFORE, "erectus": None}
+    )
+
+    ctx, run = sync_once(db_session, factory, ultrapirineu_site())
+
+    assert requeued(db_session) == ["sup"]
+    assert ctx.counters["races_withdrawn"] == 2
+    assert withdrawn(db_session, event) == {"sup": None, "cromag": MONDAY, "erectus": MONDAY}
+    assert run.errors == [
+        "ultrapirineu 2026: LiveTrail no longer lists race 'cromag';"
+        " it won't be re-imported unless LiveTrail lists it again.",
+        "ultrapirineu 2026: LiveTrail no longer lists race 'erectus';"
+        " it won't be re-imported unless LiveTrail lists it again.",
+    ]
+
+    # The next sync neither queues them nor warns again, and keeps the first date.
+    ctx, run = sync_once(db_session, factory, ultrapirineu_site(), now=MONDAY + WEEK)
+
+    assert "races_withdrawn" not in ctx.counters
+    assert run.errors == []
+    assert withdrawn(db_session, event)["cromag"] == MONDAY
+    assert requeued(db_session) == ["sup"]
+
+
+def test_withdrawn_races_listed_again_are_rechecked(
+    db_session: Session, factory: sessionmaker[Session]
+) -> None:
+    event = add_edition(db_session, "ultrapirineu", 2026, {"mp": BEFORE})
+    db_session.execute(update(Race).values(withdrawn_at=BEFORE))
+
+    ctx, _ = sync_once(db_session, factory, ultrapirineu_site())
+
+    assert ctx.counters["races_relisted"] == 1
+    assert withdrawn(db_session, event) == {"mp": None}
+    assert requeued(db_session) == ["mp"]
+
+
+def test_an_unreadable_race_list_changes_nothing(
+    db_session: Session, factory: sessionmaker[Session]
+) -> None:
+    event = add_edition(db_session, "ultrapirineu", 2026, {"sup": BEFORE, "cromag": BEFORE})
+    db_session.execute(update(Race).where(Race.code == "cromag").values(withdrawn_at=BEFORE))
+    site = ultrapirineu_site()
+    del site.pages[("GET", "/histo/ultrapirineu_2026/passages.php")]  # HTML home page instead
+
+    ctx, _ = sync_once(db_session, factory, site)
+
+    assert withdrawn(db_session, event) == {"sup": None, "cromag": BEFORE}
+    assert requeued(db_session) == ["sup"]
+    assert "races_withdrawn" not in ctx.counters
+
+
+def test_unlisted_races_with_finishers_are_reported(
+    db_session: Session, factory: sessionmaker[Session]
+) -> None:
+    add_edition(db_session, "ultrapirineu", 2026, {"sup": BEFORE})
+    site = ultrapirineu_site()
+    # The 42K has finishers on the home page but drops out of the race list.
+    races = fixture("races_ultrapirineu_2026.xml")
+    site.pages[("GET", "/histo/ultrapirineu_2026/passages.php")] = re.sub(
+        rb'<c id="mp"[^>]*/>', b"", races
+    )
+
+    ctx, run = sync_once(db_session, factory, site)
+
+    # The KV (no finishers) isn't listed either, but has nothing to import: no warning.
+    assert ctx.counters["races_unlisted_with_finishers"] == 1
+    assert run.errors == [
+        "ultrapirineu 2026: race 'mp' has finishers on LiveTrail's home page but isn't in"
+        " its race list, so it can't be imported."
+    ]

@@ -3,7 +3,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from mltrail.db.models import ControlPoint, Event, Race, Result, TimingPoint, UserResult
@@ -215,6 +215,16 @@ def test_unknown_races_fail_without_writing(db_session: Session) -> None:
         import_race(db_session, client, EVENT, YEAR, "kids")
 
     assert db_session.scalar(select(Race.id)) is None
+
+
+def test_importing_a_withdrawn_race_clears_the_flag(db_session: Session) -> None:
+    race_id = run_import(db_session)
+    db_session.execute(update(Race).values(withdrawn_at=datetime(2026, 1, 1, tzinfo=UTC)))
+
+    run_import(db_session)
+
+    race = db_session.get(Race, race_id)
+    assert race is not None and race.withdrawn_at is None
 
 
 HOME = ("GET", "/histo/transgrancanaria_2023/")

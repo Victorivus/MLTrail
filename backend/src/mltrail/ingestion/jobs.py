@@ -19,17 +19,33 @@ log = structlog.get_logger(__name__)
 Outcome = tuple[dict[str, Any], str]
 
 
-def _import_race(client: LiveTrailClient, ctx: JobContext, params: ImportRaceParams) -> Outcome:
+def _withdrawn(ctx: JobContext, params: ImportRaceParams, exc: races.RaceNotListed) -> Outcome:
+    """A race we hold that LiveTrail stopped listing: nothing to import, nothing broken."""
     with ctx.factory.begin() as db:
-        outcome = races.import_race(db, client, params.event_code, params.year, params.race_code)
-        if outcome.flagged_now:
-            runs.enqueue(
-                db,
-                IngestionKind.BACKFILL_CATEGORIES,
-                {"race_id": outcome.race_id},
-                created_by=ctx.created_by,
+        race_id = races.mark_withdrawn(db, params.event_code, params.year, params.race_code)
+    if race_id is None:
+        raise exc  # never imported: most likely a mistyped code, a real failure
+    ctx.count("races_withdrawn")
+    ctx.warn(f"{exc} It was listed before; it is marked withdrawn and kept as it was.")
+    return {"race_id": race_id, "withdrawn": True}, "Skipped: LiveTrail no longer lists this race"
+
+
+def _import_race(client: LiveTrailClient, ctx: JobContext, params: ImportRaceParams) -> Outcome:
+    try:
+        with ctx.factory.begin() as db:
+            outcome = races.import_race(
+                db, client, params.event_code, params.year, params.race_code
             )
-            ctx.count("backfill_queued")
+            if outcome.flagged_now:
+                runs.enqueue(
+                    db,
+                    IngestionKind.BACKFILL_CATEGORIES,
+                    {"race_id": outcome.race_id},
+                    created_by=ctx.created_by,
+                )
+                ctx.count("backfill_queued")
+    except races.RaceNotListed as exc:
+        return _withdrawn(ctx, params, exc)
     ctx.counters.update(outcome.counters())
     for warning in outcome.warnings:
         ctx.warn(warning)

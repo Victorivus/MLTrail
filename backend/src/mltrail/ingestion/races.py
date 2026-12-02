@@ -38,6 +38,10 @@ EMPTY_CATEGORY_THRESHOLD = 0.10
 UPSERT_CHUNK = 2000
 
 
+class RaceNotListed(ImportFailed):
+    """The edition exists on LiveTrail but its race list doesn't have the race (any more)."""
+
+
 @dataclass(frozen=True)
 class FetchedRace:
     race_name: str
@@ -78,7 +82,7 @@ def fetch_race(client: LiveTrailClient, event: str, year: int, race: str) -> Fet
     if races is None:
         raise ImportFailed(f"LiveTrail has no {event} {year}.")
     if race not in races:
-        raise ImportFailed(f"LiveTrail has no race {race!r} in {event} {year}.")
+        raise RaceNotListed(f"LiveTrail has no race {race!r} in {event} {year}.")
     courses = client.control_points(event, year) or {}
     course = courses.get(race)
     if not course:
@@ -157,6 +161,22 @@ def upsert_event(db: Session, *, code: str, year: int, name: str) -> int:
     return event_id
 
 
+def mark_withdrawn(db: Session, event: str, year: int, race: str) -> int | None:
+    """Record that LiveTrail no longer lists a race we hold (keeping the first time it was
+    seen gone). The race's id, or None if we don't hold it."""
+    race_id: int | None = db.scalar(
+        update(Race)
+        .where(
+            Race.code == race,
+            Race.event_id
+            == select(Event.id).where(Event.code == event, Event.year == year).scalar_subquery(),
+        )
+        .values(withdrawn_at=func.coalesce(Race.withdrawn_at, func.now()))
+        .returning(Race.id)
+    )
+    return race_id
+
+
 def _km(value: float) -> Decimal:
     return Decimal(str(round(value, 3)))
 
@@ -221,6 +241,8 @@ def write_race(
         "elevation_loss_m": max(abs(p.loss_m) for p in record.points),
         "start_at": record.start_at,
         "imported_at": func.now(),
+        # LiveTrail lists it (fetch_race checked): no longer withdrawn, if it was.
+        "withdrawn_at": None,
     }
     if schedule is not None:
         # Without a schedule (old editions), keep whatever an earlier sync stored.

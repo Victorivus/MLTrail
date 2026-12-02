@@ -9,6 +9,10 @@ LiveTrail lists an edition weeks before race day, so its races are often first i
 empty. The diff alone never looks at a known edition again, so the sync also re-checks
 recent editions against LiveTrail's schedule (planned start, "launched", "has finishers")
 and re-imports races that have been run since we last imported them (see ``decide``).
+
+A re-check also reads the edition's current race list (passages.php): a race we hold that
+LiveTrail no longer lists can't be imported, so it is marked withdrawn (``Race.withdrawn_at``)
+and left alone, until LiveTrail lists it again.
 """
 
 import enum
@@ -55,6 +59,7 @@ class Decision(enum.StrEnum):
     UPCOMING = "upcoming"
     NOT_LAUNCHED = "not_launched"
     UP_TO_DATE = "up_to_date"
+    WITHDRAWN = "withdrawn"
 
 
 def decide(
@@ -63,9 +68,11 @@ def decide(
     results: int,
     imported_at: datetime | None,
     now: datetime,
+    listed: bool = True,
 ) -> Decision:
     """Whether to re-import a known race, given LiveTrail's schedule for it.
 
+    0. LiveTrail no longer lists it (``listed``): importing it can only fail.
     1. LiveTrail never started timing it and reports no finishers: not run (cancelled, or
        not timed on LiveTrail). Nothing to fetch.
     2. Its planned start is less than FIRST_LOOK ago: not run yet.
@@ -81,6 +88,8 @@ def decide(
     def last_import_before(moment: datetime) -> bool:
         return imported_at is None or imported_at < moment
 
+    if not listed:
+        return Decision.WITHDRAWN
     if schedule is None or schedule.planned_start is None:
         if results == 0 and last_import_before(now - RETRY_EMPTY):
             return Decision.REIMPORT
@@ -102,6 +111,7 @@ class KnownRace:
     code: str
     results: int
     imported_at: datetime | None
+    withdrawn_at: datetime | None = None
 
 
 def skip_race(event: str, name: str) -> bool:
@@ -220,26 +230,68 @@ def _known_races(db: Session, event_id: int) -> Sequence[KnownRace]:
         select(func.count()).where(Result.race_id == Race.id).correlate(Race).scalar_subquery()
     )
     rows = db.execute(
-        select(Race.code, results, Race.imported_at)
+        select(Race.code, results, Race.imported_at, Race.withdrawn_at)
         .where(Race.event_id == event_id, Race.source == Source.LIVETRAIL)
         .order_by(Race.code)
     ).all()
-    return [KnownRace(code, n, imported_at) for code, n, imported_at in rows]
+    return [KnownRace(*row) for row in rows]
+
+
+def _set_withdrawn(db: Session, event_id: int, race: str, withdrawn_at: datetime | None) -> None:
+    db.execute(
+        update(Race)
+        .where(Race.event_id == event_id, Race.code == race)
+        .values(withdrawn_at=withdrawn_at)
+    )
+
+
+def _track_listing(
+    db: Session,
+    ctx: JobContext,
+    edition: tuple[int, str, int],
+    race: KnownRace,
+    listed: dict[str, str] | None,
+    now: datetime,
+) -> bool:
+    """Whether LiveTrail still lists a known race, recording when that changes.
+
+    ``listed`` is None when the race list couldn't be read: assume nothing changed then.
+    """
+    event_id, code, year = edition
+    if listed is None:
+        return race.withdrawn_at is None
+    if race.code in listed:
+        if race.withdrawn_at is not None:
+            _set_withdrawn(db, event_id, race.code, None)
+            ctx.count("races_relisted")
+        return True
+    if race.withdrawn_at is None:
+        _set_withdrawn(db, event_id, race.code, now)
+        ctx.count("races_withdrawn")
+        ctx.warn(
+            f"{code} {year}: LiveTrail no longer lists race {race.code[:40]!r};"
+            " it won't be re-imported unless LiveTrail lists it again."
+        )
+    return False
 
 
 def recheck_editions(client: LiveTrailClient, ctx: JobContext, *, now: datetime) -> None:
     """Refresh recent editions' schedules and queue the races run since we imported them.
 
-    One request per edition (its home page). Not-launched races are only counted.
+    Two requests per edition: its home page (the schedule) and its race list. Not-launched
+    races are only counted; races LiveTrail no longer lists are marked withdrawn.
     """
     with ctx.factory.begin() as db:
         editions = editions_to_recheck(db, since_year=now.year - RECHECK_YEARS)
     if editions:
         ctx.count("editions_rechecked", len(editions))
     for k, (event_id, code, year) in enumerate(editions, start=1):
+        listed = client.list_races(code, year)
         schedule = client.schedule(code, year) or {}
         with ctx.factory.begin() as db:
-            for race in _known_races(db, event_id):
+            known = _known_races(db, event_id)
+            _warn_unlisted_with_finishers(ctx, code, year, schedule, listed, known)
+            for race in known:
                 planned = schedule.get(race.code)
                 if planned is not None:
                     db.execute(
@@ -248,7 +300,11 @@ def recheck_editions(client: LiveTrailClient, ctx: JobContext, *, now: datetime)
                         .values(planned_start_at=planned.planned_start, launched=planned.launched)
                     )
                 decision = decide(
-                    planned, results=race.results, imported_at=race.imported_at, now=now
+                    planned,
+                    results=race.results,
+                    imported_at=race.imported_at,
+                    now=now,
+                    listed=_track_listing(db, ctx, (event_id, code, year), race, listed, now),
                 )
                 if decision is Decision.NOT_LAUNCHED:
                     ctx.count("races_not_launched")
@@ -268,6 +324,29 @@ def recheck_editions(client: LiveTrailClient, ctx: JobContext, *, now: datetime)
         )
     if not editions:
         ctx.checkpoint(1.0, "No recent edition to re-check")
+
+
+def _warn_unlisted_with_finishers(
+    ctx: JobContext,
+    code: str,
+    year: int,
+    schedule: dict[str, RaceSchedule],
+    listed: dict[str, str] | None,
+    known: Sequence[KnownRace],
+) -> None:
+    """Races on the home page that LiveTrail reports finishers for but doesn't list in
+    passages.php: they can't be imported (``fetch_race`` reads that list), so say so rather
+    than skip them silently. Races never run (``nit`` at ultrapirineu 2026) stay quiet."""
+    if listed is None:
+        return
+    ours = {race.code for race in known}
+    for race, planned in sorted(schedule.items()):
+        if race not in listed and race not in ours and planned.has_finishers:
+            ctx.count("races_unlisted_with_finishers")
+            ctx.warn(
+                f"{code} {year}: race {race[:40]!r} has finishers on LiveTrail's home page"
+                " but isn't in its race list, so it can't be imported."
+            )
 
 
 def _queue_races(

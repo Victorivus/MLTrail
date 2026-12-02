@@ -156,6 +156,9 @@ class Race(Base):
     # whether LiveTrail started timing it. None when LiveTrail doesn't say (old editions).
     planned_start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     launched: Mapped[bool | None] = mapped_column(Boolean)
+    # When the catalog sync found the race gone from LiveTrail's list of the edition's races
+    # (it can't be imported any more); None while LiveTrail lists it.
+    withdrawn_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     time_zone: Mapped[str | None] = mapped_column(Text)
     # Sum of splits ≈ finish times: a data-quality flag used to pick training data.
     is_coherent: Mapped[bool | None] = mapped_column(Boolean)
