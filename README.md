@@ -244,7 +244,7 @@ Don't hesitate to get in contact or open an issue!
 - [X] Add tests.
 - [X] Start a simple Front-End
 - [ ] Add templates for manual (csv, json) results and control points
-- [ ] Improve Front-End
+- [X] Improve Front-End (rewritten as a React web app over a FastAPI + Postgres backend)
 - [X] Integrate ML/AI predictors
 - [X] Before 2014 link is different (e.g. https://livetrail.net/histo/ecotrail2013/ instead of https://livetrail.net/histo/ecotrail_2013/)
 
@@ -256,7 +256,7 @@ Don't hesitate to get in contact or open an issue!
   - `results.race_id` and `results.bib` are `NOT NULL`, with `UNIQUE (race_id, bib)`, and races/events are keyed by LiveTrail codes (`UNIQUE (code, year)`, `UNIQUE (event_id, code)`). Rather than relaxing these for the scraped catalog, add a `source` (livetrail / manual / link) and an `owner_user_id` on events, races and results: user-made rows are private to their owner, never appear in the public catalog or name search, and skip the LiveTrail keys. A manual result without a bib gets a generated one.
   - A result with only a finish time has no segments: count it in the profile totals but not in training, unless splits (or a GPX with checkpoint times) are provided.
   - Fetching a user-supplied link from the server is an SSRF risk: allow-list timing sites (or http(s) on public addresses only), cap size and time, and never follow redirects to private networks.
-- [ ] Let a runner dismiss a suggested result ("not me") so it stops being suggested.
+- [X] Let a runner dismiss a suggested result ("not me") so it stops being suggested.
 - [ ] Prediction page (rename "Courses"): pick an event from a de-duplicated list (no years), then one of its races; predict on the latest edition's course. GPX upload stays as the second option.
 
 ### Scraping
@@ -272,7 +272,7 @@ Don't hesitate to get in contact or open an issue!
 - [X] BUG (minor): set order when renamig double control points. E.g. UTMB 2023: Courmayer and 2-Courmayeur or Vallorcine and 2-Vallorcine, times are inverted
 - [X] BUG: When loading data, need to recheck category rankings.
 - [X] BUG: When loading data into timing points they are shifted by one having time for point0 and missing finish time.
-- [ ] Change SQLite to Postgres ? --> when app will be dockerised
+- [X] Change SQLite to Postgres (done with the Docker deployment; the SQLite data was imported)
 - [X] Add partial passing times (timing_points)
 - [X] Add control points to DB
 - [ ] Races with CSV results but no control points : create default ones with numbers --> Does this happen? example of race ?
@@ -307,24 +307,24 @@ Don't hesitate to get in contact or open an issue!
 
 
 ### FrontEnd
-- [ ] Make rows in my results pages links to races' results
+- [X] Make rows in my results pages links to races' results
 - [X] Make header in my results pages clickable (for sorting)
-- [ ] Add a switch button to tables between cumulative race time and time of the day(s)
+- [X] Add a switch button to tables between cumulative race time and time of the day(s)
 - [ ] Add normalized pace plot and add a switch button between it and regular pace one. --> try with st.container
-- [ ] Integrate printing version of times
+- [X] Integrate printing version of times (objective plan prints)
 - [ ] Show race profile from distance, D+ and D- data? Maybe too aproximative and need real gps data
-- [ ] Objective graph is only paces, show times / normalised pace?
+- [X] Objective graph is only paces, show times / normalised pace?
 - [X] Bug when races include departure time in timing_points file
 - [X] Add Warinings about prediction methods not being accurate, and that more data usually shows better results.
-- [ ] Migrate to a more powerful technology (Node?)
+- [X] Migrate to a more powerful technology (React + TypeScript front end, FastAPI back end)
 
 ### BackEnd
 - [X] BUG: (minor) Results class, if there are more than 1 NaN in a row, the interpolated time is the same for all of them when performing the mean (e.g. penyagolosa 2022 'mim': iloc[616] has 2 NaN in a row)
-- [ ] BUG: Results class cannot handle a full column of NaN. We should delete the control point (e.g. mut 2023)
+- [X] BUG: Results class cannot handle a full column of NaN. We should delete the control point (e.g. mut 2023)
 - [X] BUG: Results class cannot handle 2 control points with the same distance. (e.g. trailnloue 2019 - 76km2j)
 - [X] BUGs: Results class. Mostly cancelled races.
 - [ ] BUG: If a time is missing and it is interpolated from previous (default) or next runner, it might be less than the previous checkpoint and we would then add 24h to this time --> It is highly improbable, we will leave it for now. FOUND a case: 84th in trailnloue 2019 - 76km2j, before last control point.
-- [ ] Add printing version of times
+- [X] Add printing version of times
 - [X] Create a DB to scrape and store all results and information
 - [ ] Add robustness to objective computation. i.e. if faster than first, compute std of the 5 samples and maybe decide to take less if it is too high (times too far appart)
 - [X] Fix imports
@@ -332,8 +332,8 @@ Don't hesitate to get in contact or open an issue!
 - [X] Fix: Add support for front bug races having departuire in timing_points (Results)
 - [X] Add this kind of races to tests (e.g. 'mbm' 2023 '42km')
 - [X] BUG: Races with different start time per participant (e.g. 'Marathon du Mont-Blanc', '2014' , 'kmv', 402, 'KM Vertical').
-- [ ] Aberrant times/paces management (mainly for plots and analysis) (e.g. penyagolosa 2025 'mim' min paces in some sections)
-- [ ] Maybe add a '*' to interpolated times to prevent they're not real?
+- [X] Aberrant times/paces management (mainly for plots and analysis) (e.g. penyagolosa 2025 'mim' min paces in some sections)
+- [X] Maybe add a '*' to interpolated times to prevent they're not real? (estimated times are marked, with a tooltip)
 
 ### CI/CD
 - [X] Create a CI
