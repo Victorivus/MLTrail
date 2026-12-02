@@ -185,6 +185,41 @@ def test_an_import_run_succeeds_and_queues_a_backfill(
     assert backfill.params == {"race_id": run.result["race_id"]}
 
 
+NO_RESULTS = b'<?xml version="1.0" encoding="UTF-8"?><d course="classic"></d>'
+CLASSIC_RESULTS = ("POST", "/histo/transgrancanaria_2023/passages.php#classic")
+
+
+@pytest.mark.parametrize(
+    ("home", "warning"),
+    [
+        (
+            None,
+            "LiveTrail has no results for this race yet; the catalog sync will look again"
+            " after race day.",
+        ),
+        (
+            b'<d><e id="classic"><info dtdep="2024-02-24 06:00:00" launched="0" /></e></d>',
+            "LiveTrail never started timing this race; it has no results.",
+        ),
+    ],
+)
+def test_an_empty_import_is_flagged_on_the_run(
+    db_session: Session, factory: sessionmaker[Session], home: bytes | None, warning: str
+) -> None:
+    site = standard_site()
+    site.pages[CLASSIC_RESULTS] = NO_RESULTS
+    if home is not None:
+        site.pages[("GET", "/histo/transgrancanaria_2023/")] = home
+    run = running_run(db_session, IngestionKind.IMPORT_RACE, IMPORT)
+
+    status = execute(factory, make_client(site), run.id)
+
+    assert status is RunStatus.SUCCEEDED
+    db_session.refresh(run)
+    assert run.message == "Imported 0 results (0 finishers)"
+    assert run.errors == [warning]
+
+
 def test_a_failed_import_says_why(db_session: Session, factory: sessionmaker[Session]) -> None:
     run = running_run(db_session, IngestionKind.IMPORT_RACE, IMPORT | {"race_code": "nope"})
 

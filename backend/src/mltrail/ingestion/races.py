@@ -19,6 +19,7 @@ from mltrail.db.models import ControlPoint, Event, Race, Result, TimingPoint
 from mltrail.ingestion.livetrail import (
     CoursePoint,
     LiveTrailClient,
+    RaceSchedule,
     ResultRow,
     Start,
     check_event_code,
@@ -43,6 +44,7 @@ class FetchedRace:
     course: list[CoursePoint]
     rows: list[ResultRow]
     start: Start | None
+    schedule: RaceSchedule | None = None
 
 
 @dataclass
@@ -56,6 +58,8 @@ class ImportOutcome:
     # The race crossed the threshold with this import: a backfill should be queued.
     flagged_now: bool
     warnings: list[str] = field(default_factory=list)
+    # LiveTrail's word on whether the race was run (None: it doesn't say).
+    launched: bool | None = None
 
     def counters(self) -> dict[str, int]:
         return {
@@ -66,7 +70,7 @@ class ImportOutcome:
 
 
 def fetch_race(client: LiveTrailClient, event: str, year: int, race: str) -> FetchedRace:
-    """Everything needed to import a race (4 requests)."""
+    """Everything needed to import a race (5 requests)."""
     check_event_code(event)
     check_year(year)
     check_race_code(race)
@@ -90,7 +94,12 @@ def fetch_race(client: LiveTrailClient, event: str, year: int, race: str) -> Fet
             if runner is not None and runner.start is not None:
                 start = runner.start
                 break
-    return FetchedRace(race_name=races[race], course=course, rows=rows, start=start)
+    # Planned start and "was it run", from the home page: lets the sync come back after
+    # race day when this import happens before it (and finds no results).
+    schedule = (client.schedule(event, year) or {}).get(race)
+    return FetchedRace(
+        race_name=races[race], course=course, rows=rows, start=start, schedule=schedule
+    )
 
 
 def import_race(
@@ -117,6 +126,7 @@ def import_race(
         race_code=race,
         race_name=fetched.race_name,
         record=record,
+        schedule=fetched.schedule,
     )
     log.info(
         "race_imported",
@@ -126,6 +136,7 @@ def import_race(
         race_id=outcome.race_id,
         results=outcome.results,
         created=outcome.created,
+        launched=outcome.launched,
     )
     return outcome
 
@@ -195,6 +206,7 @@ def write_race(
     race_code: str,
     race_name: str,
     record: RaceRecord,
+    schedule: RaceSchedule | None = None,
 ) -> ImportOutcome:
     event_id = upsert_event(db, code=event_code, year=year, name=event_name)
     last = record.points[-1]
@@ -206,6 +218,10 @@ def write_race(
         "start_at": record.start_at,
         "imported_at": func.now(),
     }
+    if schedule is not None:
+        # Without a schedule (old editions), keep whatever an earlier sync stored.
+        race_values["planned_start_at"] = schedule.planned_start
+        race_values["launched"] = schedule.launched
     previously_flagged = db.scalar(
         select(Race.needs_category_backfill).where(
             Race.event_id == event_id, Race.code == race_code
@@ -297,6 +313,7 @@ def write_race(
         needs_category_backfill=needs_backfill,
         flagged_now=needs_backfill and not previously_flagged,
         warnings=list(record.warnings),
+        launched=schedule.launched if schedule is not None else None,
     )
 
 

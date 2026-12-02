@@ -1,3 +1,5 @@
+from datetime import UTC, datetime
+
 import httpx
 import pytest
 
@@ -7,6 +9,7 @@ from mltrail.ingestion.livetrail import (
     Identity,
     LiveTrailClient,
     LiveTrailError,
+    RaceSchedule,
     RateLimiter,
     Start,
     check_bib,
@@ -19,6 +22,7 @@ from mltrail.ingestion.livetrail import (
     parse_races,
     parse_results,
     parse_runner,
+    parse_schedule,
     user_agent,
 )
 from tests.ingestion.fake_livetrail import (
@@ -338,3 +342,40 @@ def test_rate_limiter_is_shared_by_clients() -> None:
     first.list_event_years()
 
     assert sleeps == [1.0, 1.0]
+
+
+# --- Edition schedule (home page) ----------------------------------------------------------
+
+
+def test_the_schedule_of_an_edition() -> None:
+    # Ultra Pirineu 2026 as LiveTrail serves it (podium names removed). The 21K was cancelled:
+    # never launched, no finishers. "nit" is listed here but not in passages.php.
+    schedule = parse_schedule(fixture("home_ultrapirineu_2026.xml"))
+
+    assert schedule == {
+        "sup": RaceSchedule(datetime(2026, 10, 3, 5, 30, tzinfo=UTC), True, True),
+        "mp": RaceSchedule(datetime(2026, 10, 3, 8, 0, tzinfo=UTC), True, True),
+        "mitjap": RaceSchedule(datetime(2026, 10, 4, 9, 30, tzinfo=UTC), False, False),
+        "nit": RaceSchedule(datetime(2026, 10, 2, 18, 30, tzinfo=UTC), False, False),
+    }
+
+
+def test_old_editions_have_no_schedule() -> None:
+    assert parse_schedule(HOME_PAGE) is None
+    assert parse_schedule(b"<d><e id='classic'><msg /></e></d>") is None
+
+
+def test_unreadable_schedule_values_read_as_unknown() -> None:
+    page = b'<d><e id="classic"><info dtdep="soon" launched="?" /></e></d>'
+
+    assert parse_schedule(page) == {"classic": RaceSchedule(None, None, None)}
+
+
+def test_the_client_reads_the_schedule_from_the_home_page() -> None:
+    site = FakeLiveTrail()
+    site.pages[("GET", "/histo/ultrapirineu_2026/")] = fixture("home_ultrapirineu_2026.xml")
+
+    schedule = make_client(site).schedule("ultrapirineu", 2026)
+
+    assert schedule is not None and schedule["sup"].launched is True
+    assert site.paths() == ["/histo/ultrapirineu_2026/"]

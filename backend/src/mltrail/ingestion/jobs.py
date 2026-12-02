@@ -33,6 +33,14 @@ def _import_race(client: LiveTrailClient, ctx: JobContext, params: ImportRacePar
     ctx.counters.update(outcome.counters())
     for warning in outcome.warnings:
         ctx.warn(warning)
+    if outcome.results == 0:
+        # Visible on the admin page: an empty import is not the same as an imported race.
+        ctx.warn(
+            "LiveTrail never started timing this race; it has no results."
+            if outcome.launched is False
+            else "LiveTrail has no results for this race yet; the catalog sync will look"
+            " again after race day."
+        )
     verb = "Imported" if outcome.created else "Re-imported"
     message = f"{verb} {outcome.results} results ({outcome.finishers} finishers)"
     return {"race_id": outcome.race_id, "created": outcome.created}, message
@@ -48,7 +56,10 @@ def _backfill(client: LiveTrailClient, ctx: JobContext, params: BackfillParams) 
 
 def _sync(client: LiveTrailClient, ctx: JobContext, params: SyncCatalogParams) -> Outcome:
     result = sync.sync_catalog(client, ctx, probe_current_year=params.probe_current_year)
-    message = f"{result['editions_new']} new editions, {result['races_queued']} races queued"
+    message = (
+        f"{result['editions_new']} new editions, {result['races_queued']} races queued,"
+        f" {result['races_requeued']} run races re-queued"
+    )
     return dict(result), message
 
 

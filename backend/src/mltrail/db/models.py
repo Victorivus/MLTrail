@@ -91,6 +91,11 @@ class Race(Base):
     # Positive here; ML features keep their own (negative) sign convention.
     elevation_loss_m: Mapped[int | None] = mapped_column(Integer)
     start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # LiveTrail's schedule, published weeks before the race (unlike start_at, which comes
+    # from the results): planned start as wall-clock time stored as UTC, like start_at, and
+    # whether LiveTrail started timing it. None when LiveTrail doesn't say (old editions).
+    planned_start_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    launched: Mapped[bool | None] = mapped_column(Boolean)
     time_zone: Mapped[str | None] = mapped_column(Text)
     # Sum of splits ≈ finish times: a data-quality flag used to pick training data.
     is_coherent: Mapped[bool | None] = mapped_column(Boolean)

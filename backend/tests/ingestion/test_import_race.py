@@ -215,3 +215,30 @@ def test_unknown_races_fail_without_writing(db_session: Session) -> None:
         import_race(db_session, client, EVENT, YEAR, "kids")
 
     assert db_session.scalar(select(Race.id)) is None
+
+
+HOME = ("GET", "/histo/transgrancanaria_2023/")
+SCHEDULE = b'<d><e id="classic"><info dtdep="2024-02-24 06:00:00" tz="0" launched="1" />'
+SCHEDULE += b'<hasFinisher v="1" /></e></d>'
+
+
+def test_import_stores_livetrails_schedule(db_session: Session) -> None:
+    site = standard_site()
+    site.pages[HOME] = SCHEDULE
+
+    race = db_session.get(Race, run_import(db_session, site))
+
+    assert race is not None
+    assert (race.planned_start_at, race.launched) == (datetime(2024, 2, 24, 6, tzinfo=UTC), True)
+
+
+def test_an_edition_without_schedule_keeps_the_stored_one(db_session: Session) -> None:
+    site = standard_site()
+    site.pages[HOME] = SCHEDULE
+    run_import(db_session, site)
+    del site.pages[HOME]  # LiveTrail answers with its (HTML) home page instead
+
+    race = db_session.get(Race, run_import(db_session, site))
+
+    assert race is not None
+    assert (race.planned_start_at, race.launched) == (datetime(2024, 2, 24, 6, tzinfo=UTC), True)

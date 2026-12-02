@@ -19,6 +19,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from importlib import metadata
 from typing import TypeVar
 from xml.etree.ElementTree import Element, ParseError
@@ -183,6 +184,19 @@ class Runner:
     start: Start | None
 
 
+@dataclass(frozen=True)
+class RaceSchedule:
+    """A race on an edition's home page, published before the race is run.
+
+    ``planned_start`` is local wall-clock time stored as UTC (like ``Race.start_at``).
+    ``launched`` and ``has_finishers`` are None when LiveTrail doesn't say.
+    """
+
+    planned_start: datetime | None
+    launched: bool | None
+    has_finishers: bool | None
+
+
 # --- Parsing (pure, tested on recorded pages) ------------------------------------------------
 
 
@@ -326,6 +340,42 @@ def parse_runner(content: bytes) -> Runner | None:
     return Runner(identity=identity, start=start)
 
 
+def _flag(value: str | None) -> bool | None:
+    return {"1": True, "0": False}.get((value or "").strip())
+
+
+def _wall_clock(value: str | None) -> datetime | None:
+    """``"2026-10-03 05:30:00"`` as wall-clock time stored as UTC; None if unreadable."""
+    try:
+        return datetime.strptime((value or "").strip(), "%Y-%m-%d %H:%M:%S").replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
+def parse_schedule(content: bytes) -> dict[str, RaceSchedule] | None:
+    """``{race code: schedule}`` from an edition's home page; None if it has no schedule.
+
+    Each race is an ``<e id=...>`` holding ``<info dtdep=... launched=...>`` and
+    ``<hasFinisher v=...>``. Old editions' home pages have none of this.
+    """
+    root = _xml(content)
+    if root is None:
+        return None
+    schedule: dict[str, RaceSchedule] = {}
+    for race in _iter(root, "e"):
+        code = race.attrib.get("id")
+        info = _find(race, "info")
+        if not code or info is None:
+            continue
+        finishers = _find(race, "hasfinisher")
+        schedule[code] = RaceSchedule(
+            planned_start=_wall_clock(info.attrib.get("dtdep")),
+            launched=_flag(info.attrib.get("launched")),
+            has_finishers=_flag(finishers.attrib.get("v")) if finishers is not None else None,
+        )
+    return schedule or None
+
+
 def clean_event_name(raw: str) -> str:
     """Drop the year, French ordinals and markup from a LiveTrail event name (legacy rules)."""
     name = " ".join(w for w in raw.split() if not (w.isdigit() and len(w) == 4)).strip()
@@ -466,6 +516,10 @@ class LiveTrailClient:
     def results(self, event: str, year: int, race: str) -> list[ResultRow] | None:
         form = {"course": check_race_code(race), "cat": "scratch", "from": "1", "to": "1000000"}
         return self._edition(event, year, "passages.php", parse_results, method="POST", data=form)
+
+    def schedule(self, event: str, year: int) -> dict[str, RaceSchedule] | None:
+        """The edition's home page: each race's planned start and whether it was run."""
+        return self._edition(event, year, "", parse_schedule)
 
     def runner(self, event: str, year: int, bib: str) -> Runner | None:
         """coureur.php for one bib: identity card and the race's official start."""
