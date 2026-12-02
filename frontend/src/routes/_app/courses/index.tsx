@@ -1,7 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 
-import { CoursesPage } from "@/features/courses/courses-page";
-
+/** The course list is now the Prediction page's GPX tab; old links and bookmarks land there. */
 export const Route = createFileRoute("/_app/courses/")({
-  component: CoursesPage,
+  beforeLoad: () => {
+    throw redirect({ to: "/prediction", search: { tab: "gpx" }, replace: true });
+  },
 });

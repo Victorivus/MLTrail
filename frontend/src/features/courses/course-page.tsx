@@ -117,7 +117,8 @@ export function CoursePage() {
     return (
       <div className="space-y-6">
         <Link
-          to="/courses"
+          to="/prediction"
+          search={{ tab: "gpx" }}
           className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground"
         >
           <ArrowLeftIcon className="size-4" aria-hidden />
@@ -136,7 +137,9 @@ export function CoursePage() {
           {missing ? (
             <div className="-mt-8 flex justify-center pb-10">
               <Button asChild variant="outline">
-                <Link to="/courses">{t("detail.back")}</Link>
+                <Link to="/prediction" search={{ tab: "gpx" }}>
+                  {t("detail.back")}
+                </Link>
               </Button>
             </div>
           ) : null}

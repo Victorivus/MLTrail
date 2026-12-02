@@ -1,0 +1,50 @@
+{
+  "title": "Prediction",
+  "description": {
+    "race": "Pick the race you're preparing for and get your splits from your model.",
+    "gpx": "Upload a GPX course, split it into segments and predict each one with your model."
+  },
+  "source": {
+    "label": "What to predict",
+    "race": "Pick a race",
+    "gpx": "Upload a GPX"
+  },
+  "steps": {
+    "label": "Steps",
+    "event": "Event",
+    "race": "Race",
+    "predict": "Predict"
+  },
+  "event": {
+    "label": "Event",
+    "placeholder": "Search events, e.g. UTMB or Pirineu",
+    "hint": "One entry per event: we use its latest edition.",
+    "meta_one": "{{count}} race · last held {{year}}",
+    "meta_other": "{{count}} races · last held {{year}}",
+    "noMatch": "No event matches “{{query}}”.",
+    "more": "{{shown}} of {{total}} shown: keep typing to narrow down.",
+    "results_one": "{{count}} event",
+    "results_other": "{{count}} events",
+    "clear": "Clear the event",
+    "empty": "No events yet. Ask an admin to import races, or upload a GPX instead."
+  },
+  "race": {
+    "label": "Races of {{event}}",
+    "edition": "From the {{year}} edition, the latest we have.",
+    "pickEvent": "Choose an event first.",
+    "checkpoints_one": "{{count}} checkpoint",
+    "checkpoints_other": "{{count}} checkpoints",
+    "noCourse": "No course data",
+    "noCourseHint": "Can't be predicted: this race has no checkpoints.",
+    "gain": "D+ {{value}}"
+  },
+  "summary": {
+    "label": "Your pick",
+    "none": "Pick an event and a race to predict your splits.",
+    "predict": "Predict my splits",
+    "openRace": "Open the race page"
+  },
+  "result": {
+    "heading": "Your splits for {{race}}"
+  }
+}

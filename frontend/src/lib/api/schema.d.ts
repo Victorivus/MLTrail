@@ -297,7 +297,7 @@ export interface paths {
         };
         /**
          * Latest Events
-         * @description One entry per event code (not per year): the latest edition that has races, with those races and their control point counts. Sorted by name.
+         * @description One entry per event code (not per year): the latest edition that has races, with those races and their usable control point counts. Sorted by name.
          */
         get: operations["latest_events_api_events_latest_get"];
         put?: never;

@@ -22,9 +22,9 @@
     "title": "Model",
     "description": "Train or retrain your model, follow its progress and compare versions."
   },
-  "courses": {
-    "title": "Courses",
-    "description": "Upload GPX courses, split them into segments and predict each one."
+  "prediction": {
+    "title": "Prediction",
+    "description": "Pick a race or upload a GPX course and predict your splits."
   },
   "course": {
     "title": "Course {{id}}",

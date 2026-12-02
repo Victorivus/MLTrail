@@ -13,13 +13,14 @@ import courses from "@/locales/en/courses.json";
 import home from "@/locales/en/home.json";
 import me from "@/locales/en/me.json";
 import pages from "@/locales/en/pages.json";
+import prediction from "@/locales/en/prediction.json";
 import races from "@/locales/en/races.json";
 import settings from "@/locales/en/settings.json";
 
 export const defaultNS = "common";
 
 export const resources = {
-  en: { common, auth, home, pages, settings, races, me, admin, courses },
+  en: { common, auth, home, pages, settings, races, me, admin, courses, prediction },
 } as const;
 
 void i18next.use(initReactI18next).init({

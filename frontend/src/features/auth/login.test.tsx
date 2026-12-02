@@ -22,8 +22,12 @@ describe("login", () => {
 
     await signIn(user, "victor", MOCK_PASSWORD);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Courses" })).toBeInTheDocument();
-    expect(location().pathname).toBe("/courses");
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Prediction" }),
+    ).toBeInTheDocument();
+    // /courses is now the Prediction page's GPX tab.
+    expect(location().pathname).toBe("/prediction");
+    expect(location().search).toEqual({ tab: "gpx" });
     // Login is sent without a CSRF token (there is no session yet), then /me is refetched.
     const login = state.calls.find((call) => call.path === "/api/auth/login");
     expect(login).toMatchObject({ method: "POST", csrf: null });

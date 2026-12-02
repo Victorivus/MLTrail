@@ -41,7 +41,7 @@ test("claim results, train a model and predict a GPX course", async ({ page }) =
   await expectAccessible(page);
 
   // Upload a course, split it every 10 km and predict it.
-  await page.goto("/courses");
+  await page.goto("/prediction?tab=gpx");
   // Wait for the list: the page re-renders its upload areas once it has loaded.
   await expect(page.getByText("No courses yet")).toBeVisible();
   const name = uniqueName("course");
