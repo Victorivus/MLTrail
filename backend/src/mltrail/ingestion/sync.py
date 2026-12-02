@@ -20,7 +20,7 @@ import structlog
 from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.orm import Session
 
-from mltrail.db.models import Event, IngestionKind, Race, Result
+from mltrail.db.models import Event, IngestionKind, Race, Result, Source
 from mltrail.domain.exceptions import ValidationFailed
 from mltrail.ingestion import runs
 from mltrail.ingestion.context import JobContext
@@ -119,7 +119,12 @@ def _valid_event(code: str) -> bool:
 
 
 def known_editions(db: Session) -> set[tuple[str, int]]:
-    return {(code, year) for code, year in db.execute(select(Event.code, Event.year))}
+    return {
+        (code, year)
+        for code, year in db.execute(
+            select(Event.code, Event.year).where(Event.source == Source.LIVETRAIL)
+        )
+    }
 
 
 def sync_catalog(
@@ -198,7 +203,12 @@ def editions_to_recheck(db: Session, *, since_year: int) -> list[tuple[int, str,
     rows = db.execute(
         select(Event.id, Event.code, Event.year)
         .join(Race, Race.event_id == Event.id)
-        .where(Event.year >= since_year, or_(empty, unsettled))
+        .where(
+            Event.source == Source.LIVETRAIL,
+            Race.source == Source.LIVETRAIL,
+            Event.year >= since_year,
+            or_(empty, unsettled),
+        )
         .group_by(Event.id, Event.code, Event.year)
         .order_by(Event.year, Event.code)
     ).all()
@@ -211,7 +221,7 @@ def _known_races(db: Session, event_id: int) -> Sequence[KnownRace]:
     )
     rows = db.execute(
         select(Race.code, results, Race.imported_at)
-        .where(Race.event_id == event_id)
+        .where(Race.event_id == event_id, Race.source == Source.LIVETRAIL)
         .order_by(Race.code)
     ).all()
     return [KnownRace(code, n, imported_at) for code, n, imported_at in rows]

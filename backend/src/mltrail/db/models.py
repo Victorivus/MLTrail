@@ -14,6 +14,7 @@ from sqlalchemy import (
     REAL,
     BigInteger,
     Boolean,
+    CheckConstraint,
     DateTime,
     Enum,
     ForeignKey,
@@ -66,24 +67,83 @@ NAME_SEARCH_EXPR = "f_unaccent(lower(coalesce(surname, '') || ' ' || coalesce(na
 # --- Catalog (public race data from LiveTrail) -------------------------------------------
 
 
+class Source(enum.StrEnum):
+    """Where an event, race or result comes from.
+
+    LiveTrail rows are the public catalog. Any other source is a row a user made: private to
+    its owner, never listed, searched or suggested, and never seen by LiveTrail ingestion.
+    """
+
+    LIVETRAIL = "livetrail"
+    MANUAL = "manual"
+
+
+# Codes of user-made rows ("manual-<uuid>") start with their source, which no LiveTrail code
+# can do, so they never collide with LiveTrail's (code, year) and (event_id, code) keys.
+MANUAL_CODE_PREFIX = "manual-"
+
+
+def _source() -> Mapped[Source]:
+    return mapped_column(_pg_enum(Source, "row_source"), server_default=Source.LIVETRAIL.value)
+
+
+def _owner() -> Mapped[int | None]:
+    # NULL for the public catalog; the owning user for user-made rows.
+    return mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+
+
+def _private_row_rules(table: str) -> tuple[Any, ...]:
+    return (
+        # Public rows have no owner; every user-made row has one.
+        CheckConstraint("(source = 'livetrail') = (owner_user_id IS NULL)", name="owner"),
+        # Owned rows are few: a partial index for the owner's lookups and the FK cascade.
+        Index(
+            f"{table}_owner",
+            "owner_user_id",
+            postgresql_where=text("owner_user_id IS NOT NULL"),
+        ),
+    )
+
+
 class Event(Base):
     __tablename__ = "events"
-    __table_args__ = (UniqueConstraint("code", "year"),)
+    __table_args__ = (
+        UniqueConstraint("code", "year"),
+        *_private_row_rules("events"),
+        CheckConstraint(
+            f"(source = 'livetrail') = (code NOT LIKE '{MANUAL_CODE_PREFIX}%')",
+            name="code_namespace",
+        ),
+    )
 
     id: Mapped[int] = _identity_pk()
     code: Mapped[str] = mapped_column(Text)
     year: Mapped[int] = mapped_column(SmallInteger)
     name: Mapped[str] = mapped_column(Text)
     country: Mapped[str | None] = mapped_column(Text)
+    source: Mapped[Source] = _source()
+    owner_user_id: Mapped[int | None] = _owner()
     created_at: Mapped[datetime] = _created_at()
 
 
 class Race(Base):
     __tablename__ = "races"
-    __table_args__ = (UniqueConstraint("event_id", "code"),)
+    __table_args__ = (
+        UniqueConstraint("event_id", "code"),
+        *_private_row_rules("races"),
+        CheckConstraint(
+            f"(source = 'livetrail') = (code NOT LIKE '{MANUAL_CODE_PREFIX}%')",
+            name="code_namespace",
+        ),
+        CheckConstraint("reported_finishers > 0", name="reported_finishers"),
+    )
 
     id: Mapped[int] = _identity_pk()
     event_id: Mapped[int] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"))
+    source: Mapped[Source] = _source()
+    owner_user_id: Mapped[int | None] = _owner()
+    # The field size the user reported for a race we have no results of (manual races).
+    reported_finishers: Mapped[int | None] = mapped_column(Integer)
     code: Mapped[str] = mapped_column(Text)
     name: Mapped[str] = mapped_column(Text)
     distance_km: Mapped[Decimal | None] = mapped_column(Numeric(7, 3))
@@ -120,10 +180,13 @@ class Result(Base):
         Index(
             "results_name_trgm", text(f"{NAME_SEARCH_EXPR} gin_trgm_ops"), postgresql_using="gin"
         ),
+        *_private_row_rules("results"),
     )
 
     id: Mapped[int] = _identity_pk()
     race_id: Mapped[int] = mapped_column(ForeignKey("races.id", ondelete="CASCADE"))
+    source: Mapped[Source] = _source()
+    owner_user_id: Mapped[int | None] = _owner()
     bib: Mapped[str] = mapped_column(Text)
     surname: Mapped[str | None] = mapped_column(Text)
     name: Mapped[str | None] = mapped_column(Text)

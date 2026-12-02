@@ -12,7 +12,7 @@ from mltrail.accounts import audit
 from mltrail.api.deps import AdminDep, SessionDep, client_ip
 from mltrail.api.pagination import Limit, decode_cursor, encode_cursor
 from mltrail.api.schemas import Schema
-from mltrail.db.models import IngestionKind, IngestionRun, Race, RunStatus, User
+from mltrail.db.models import IngestionKind, IngestionRun, Race, RunStatus, Source, User
 from mltrail.domain.exceptions import NotFound
 from mltrail.ingestion import runs
 from mltrail.ingestion.params import BackfillParams, ImportRaceParams, SyncCatalogParams
@@ -142,8 +142,11 @@ RunRequest = Annotated[
 def create_run(
     body: RunRequest, auth: AdminDep, request: Request, db: SessionDep
 ) -> IngestionRunOut:
-    if isinstance(body, BackfillRequest) and db.get(Race, body.params.race_id) is None:
-        raise NotFound("No such race.")
+    if isinstance(body, BackfillRequest):
+        # Only LiveTrail races can be backfilled: a user's own races are none of LiveTrail's.
+        race = db.get(Race, body.params.race_id)
+        if race is None or race.source is not Source.LIVETRAIL:
+            raise NotFound("No such race.")
     params = body.params.model_dump()
     run, created = runs.enqueue(db, IngestionKind(body.kind), params, created_by=auth.user.id)
     audit.record(

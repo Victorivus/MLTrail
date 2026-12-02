@@ -1,4 +1,8 @@
-"""Read-side queries for events, races and results. Every query here is index-backed (04)."""
+"""Read-side queries for events, races and results. Every query here is index-backed (04).
+
+The catalog is public: rows a user made (results they added by hand, and their private race
+and event) are left out of every query here, so they answer 404 like missing rows.
+"""
 
 import math
 from collections import defaultdict
@@ -7,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import pandas as pd
-from sqlalchemy import Row, and_, func, literal, or_, select, text, tuple_
+from sqlalchemy import ColumnElement, Row, and_, func, literal, or_, select, text, tuple_
 from sqlalchemy.orm import Session
 
 from mltrail.db.models import (
@@ -35,6 +39,11 @@ name_search_expr = func.f_unaccent(
 )
 
 
+def public(row: type[Event] | type[Race] | type[Result]) -> ColumnElement[bool]:
+    """Rows of the public (LiveTrail) catalog: no owner. See models.Source."""
+    return row.owner_user_id.is_(None)
+
+
 def _folded(text: str) -> Any:
     """Lower-cased, accent-free form of user input, as the name index stores names."""
     return func.f_unaccent(func.lower(literal(text)))
@@ -52,7 +61,7 @@ def list_events(
     race_count = (
         select(func.count()).where(Race.event_id == Event.id).correlate(Event).scalar_subquery()
     )
-    statement = select(Event, race_count.label("race_count"))
+    statement = select(Event, race_count.label("race_count")).where(public(Event))
     if q:
         pattern = func.concat("%", _folded(q), "%")
         statement = statement.where(
@@ -81,13 +90,16 @@ def list_events(
 
 def event_years(db: Session) -> list[tuple[int, int]]:
     rows = db.execute(
-        select(Event.year, func.count()).group_by(Event.year).order_by(Event.year.desc())
+        select(Event.year, func.count())
+        .where(public(Event))
+        .group_by(Event.year)
+        .order_by(Event.year.desc())
     )
     return [(year, count) for year, count in rows]
 
 
 def get_event(db: Session, event_id: int) -> Event:
-    event = db.get(Event, event_id)
+    event = db.scalar(select(Event).where(Event.id == event_id, public(Event)))
     if event is None:
         raise NotFound("No such event.")
     return event
@@ -107,7 +119,7 @@ def event_races(db: Session, event_id: int) -> list[Row[Race, int, int]]:
     return list(
         db.execute(
             select(Race, runners.label("runners"), finishers.label("finishers"))
-            .where(Race.event_id == event_id)
+            .where(Race.event_id == event_id, public(Race))
             .order_by(Race.distance_km.desc().nulls_last(), Race.name)
         ).all()
     )
@@ -115,7 +127,9 @@ def event_races(db: Session, event_id: int) -> list[Row[Race, int, int]]:
 
 def get_race(db: Session, race_id: int) -> tuple[Race, Event, list[ControlPoint]]:
     row = db.execute(
-        select(Race, Event).join(Event, Event.id == Race.event_id).where(Race.id == race_id)
+        select(Race, Event)
+        .join(Event, Event.id == Race.event_id)
+        .where(Race.id == race_id, public(Race), public(Event))
     ).one_or_none()
     if row is None:
         raise NotFound("No such race.")
@@ -131,7 +145,13 @@ def find_race(db: Session, *, event_code: str, year: int, race_code: str) -> Rac
     race = db.scalar(
         select(Race)
         .join(Event, Event.id == Race.event_id)
-        .where(Event.code == event_code, Event.year == year, Race.code == race_code)
+        .where(
+            Event.code == event_code,
+            Event.year == year,
+            Race.code == race_code,
+            public(Event),
+            public(Race),
+        )
     )
     if race is None:
         raise NotFound("No such race.")
@@ -154,7 +174,7 @@ def race_table(db: Session, race_id: int, points: list[ControlPoint]) -> RaceTab
     runners = list(
         db.scalars(
             select(Result)
-            .where(Result.race_id == race_id)
+            .where(Result.race_id == race_id, public(Result))
             .order_by(
                 Result.position.asc().nulls_last(),
                 Result.finish_seconds.asc().nulls_last(),
@@ -232,6 +252,7 @@ def suggest_results(db: Session, *, user_id: int, limit: int) -> list[Row[Result
             .where(
                 name_search_expr.in_(names),
                 Result.hidden.is_(False),
+                public(Result),
                 Result.id.not_in(claimed),
                 Result.id.not_in(dismissed),
             )
@@ -255,7 +276,7 @@ def search_results(db: Session, *, q: str, limit: int) -> list[Row[Result, Race,
     db.execute(text("SET LOCAL pg_trgm.word_similarity_threshold = 0.4"))
     candidates = (
         select(Result.id, func.word_similarity(folded, name_search_expr).label("score"))
-        .where(folded.op("<%")(name_search_expr), Result.hidden.is_(False))
+        .where(folded.op("<%")(name_search_expr), Result.hidden.is_(False), public(Result))
         .limit(SEARCH_CANDIDATES)
         .cte("candidates")
         .prefix_with("MATERIALIZED")

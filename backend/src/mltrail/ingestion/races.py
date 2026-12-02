@@ -15,7 +15,7 @@ from sqlalchemy import delete, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from mltrail.db.models import ControlPoint, Event, Race, Result, TimingPoint
+from mltrail.db.models import ControlPoint, Event, Race, Result, Source, TimingPoint
 from mltrail.ingestion.livetrail import (
     CoursePoint,
     LiveTrailClient,
@@ -115,7 +115,11 @@ def import_race(
     fetched = fetch_race(client, event, year, race)
     record = build_race(fetched.course, fetched.rows, fetched.start)
     if event_name is None:
-        event_name = db.scalar(select(Event.name).where(Event.code == event, Event.year == year))
+        event_name = db.scalar(
+            select(Event.name).where(
+                Event.code == event, Event.year == year, Event.source == Source.LIVETRAIL
+            )
+        )
     if event_name is None:
         event_name = client.list_events().get(event, event)
     outcome = write_race(
